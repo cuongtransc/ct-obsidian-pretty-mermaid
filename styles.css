@@ -266,6 +266,216 @@
   font-family: "trebuchet ms", verdana, arial, sans-serif !important;
 }
 
+/* Classic - label box and sequence number */
+.pretty-mermaid-classic .labelBox {
+  fill: #ECECFF !important;
+  stroke: #9370DB !important;
+}
+
+.pretty-mermaid-classic .labelText {
+  fill: #333 !important;
+  font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+}
+
+.pretty-mermaid-classic .noteText {
+  fill: #333 !important;
+  font-family: "trebuchet ms", verdana, arial, sans-serif !important;
+}
+
+.pretty-mermaid-classic .sequenceNumber {
+  fill: #ffffff !important;
+}
+
+/* Dark theme adjustments for Classic theme */
+.theme-dark .pretty-mermaid-classic {
+  background: #1e1e2e !important;
+  border-color: #B39DDB;
+}
+
+.theme-dark .pretty-mermaid-classic .node rect,
+.theme-dark .pretty-mermaid-classic .node circle,
+.theme-dark .pretty-mermaid-classic .node ellipse,
+.theme-dark .pretty-mermaid-classic .node polygon {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .node .label {
+  color: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .edgePath .path {
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .edgeLabel {
+  background: #2A2A4A !important;
+  color: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .node:nth-child(even) rect,
+.theme-dark .pretty-mermaid-classic .node:nth-child(even) circle,
+.theme-dark .pretty-mermaid-classic .node:nth-child(even) ellipse,
+.theme-dark .pretty-mermaid-classic .node:nth-child(even) polygon {
+  fill: #3A3A20 !important;
+  stroke: #D4D466 !important;
+}
+
+/* Dark theme sequence diagram styling */
+.theme-dark .pretty-mermaid-classic .actor {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .actor-line {
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .messageLine0,
+.theme-dark .pretty-mermaid-classic .messageLine1 {
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .messageText,
+.theme-dark .pretty-mermaid-classic .loopText {
+  fill: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .note {
+  fill: #3A3A20 !important;
+  stroke: #D4D466 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .noteText {
+  fill: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .activation0,
+.theme-dark .pretty-mermaid-classic .activation1,
+.theme-dark .pretty-mermaid-classic .activation2 {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .labelBox {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .labelText {
+  fill: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .loopLine {
+  stroke: #B39DDB !important;
+}
+
+/* Dark theme gantt chart styling */
+.theme-dark .pretty-mermaid-classic .section0,
+.theme-dark .pretty-mermaid-classic .section1,
+.theme-dark .pretty-mermaid-classic .section2 {
+  fill: #2A2A4A !important;
+}
+
+.theme-dark .pretty-mermaid-classic .task0,
+.theme-dark .pretty-mermaid-classic .task1,
+.theme-dark .pretty-mermaid-classic .task2,
+.theme-dark .pretty-mermaid-classic .task3 {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .taskText0,
+.theme-dark .pretty-mermaid-classic .taskText1,
+.theme-dark .pretty-mermaid-classic .taskText2,
+.theme-dark .pretty-mermaid-classic .taskText3,
+.theme-dark .pretty-mermaid-classic .taskTextOutsideRight,
+.theme-dark .pretty-mermaid-classic .taskTextOutsideLeft {
+  fill: #e0e0e0 !important;
+}
+
+/* Dark theme class diagram styling */
+.theme-dark .pretty-mermaid-classic .classBox {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .classTitleText,
+.theme-dark .pretty-mermaid-classic .classText {
+  fill: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .classGroup rect {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .classGroup .title,
+.theme-dark .pretty-mermaid-classic .classGroup .classTitle {
+  fill: #e0e0e0 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .relation {
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .relation .relationText {
+  fill: #e0e0e0 !important;
+}
+
+/* Dark theme state diagram styling */
+.theme-dark .pretty-mermaid-classic .state-start,
+.theme-dark .pretty-mermaid-classic .state-end {
+  fill: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .statediagram-state rect {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .transition {
+  stroke: #B39DDB !important;
+}
+
+/* Dark theme pie chart styling */
+.theme-dark .pretty-mermaid-classic .pieTitleText {
+  fill: #e0e0e0 !important;
+}
+
+/* Dark theme ER diagram styling */
+.theme-dark .pretty-mermaid-classic .er.entityBox {
+  fill: #2A2A4A !important;
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .er.attributeBoxEven,
+.theme-dark .pretty-mermaid-classic .er.attributeBoxOdd {
+  fill: #333355 !important;
+  stroke: #B39DDB !important;
+}
+
+/* Dark theme subgraph styling */
+.theme-dark .pretty-mermaid-classic .cluster rect {
+  fill: #3A3A20 !important;
+  stroke: #D4D466 !important;
+}
+
+.theme-dark .pretty-mermaid-classic .cluster .cluster-label,
+.theme-dark .pretty-mermaid-classic .cluster text {
+  fill: #e0e0e0 !important;
+}
+
+/* Dark theme flowchart styling */
+.theme-dark .pretty-mermaid-classic .flowchart-link {
+  stroke: #B39DDB !important;
+}
+
+.theme-dark .pretty-mermaid-classic .marker {
+  fill: #B39DDB !important;
+  stroke: #B39DDB !important;
+}
+
 /* Monochrome Theme */
 .pretty-mermaid-enhanced.pretty-mermaid-monochrome {
   border: 1px solid #d1d5db;
@@ -482,6 +692,24 @@
 
 .pretty-mermaid-monochrome .relation .relationText {
   fill: #374151 !important;
+}
+
+/* Monochrome - label box, note text, sequence number */
+.pretty-mermaid-monochrome .labelBox {
+  fill: #ffffff !important;
+  stroke: #6b7280 !important;
+}
+
+.pretty-mermaid-monochrome .labelText {
+  fill: #374151 !important;
+}
+
+.pretty-mermaid-monochrome .noteText {
+  fill: #374151 !important;
+}
+
+.pretty-mermaid-monochrome .sequenceNumber {
+  fill: #f9fafb !important;
 }
 
 /* Dark theme adjustments for Monochrome theme */
