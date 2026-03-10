@@ -43,7 +43,9 @@ graph TB
         
         function log(message) {
             const logDiv = document.getElementById('log');
-            logDiv.innerHTML += '<div>' + new Date().toLocaleTimeString() + ': ' + message + '</div>';
+            const entry = document.createElement('div');
+            entry.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            logDiv.appendChild(entry);
         }
         
         function processMermaidDiagrams(element) {

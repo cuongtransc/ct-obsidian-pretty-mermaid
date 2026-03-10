@@ -1,6 +1,7 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
+import { copyFileSync, mkdirSync } from "fs";
 
 const banner =
 `/*
@@ -37,13 +38,21 @@ const context = await esbuild.context({
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
-	outfile: "main.js",
+	outdir: "dist",
 	minify: prod,
 });
 
+function copyAssets() {
+	mkdirSync("dist", { recursive: true });
+	copyFileSync("styles.css", "dist/styles.css");
+	copyFileSync("manifest.json", "dist/manifest.json");
+}
+
 if (prod) {
 	await context.rebuild();
+	copyAssets();
 	process.exit(0);
 } else {
+	copyAssets();
 	await context.watch();
 }

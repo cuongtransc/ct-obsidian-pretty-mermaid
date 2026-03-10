@@ -5,7 +5,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # Build outputs
-main.js
+dist/
 *.js.map
 
 # OS generated files
@@ -57,3 +57,5 @@ playwright-report/
 # Obsidian plugin testing
 .obsidian/
 test-vault/
+
+tmp/

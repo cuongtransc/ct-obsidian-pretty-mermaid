@@ -3,18 +3,19 @@ import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
 interface PrettyMermaidSettings {
 	enabled: boolean;
 	theme: 'classic' | 'monochrome';
-	customCss: string;
 }
+
+const VALID_THEMES: ReadonlyArray<PrettyMermaidSettings['theme']> = ['classic', 'monochrome'];
 
 const DEFAULT_SETTINGS: PrettyMermaidSettings = {
 	enabled: true,
 	theme: 'classic',
-	customCss: ''
 }
 
 export default class PrettyMermaidPlugin extends Plugin {
 	settings: PrettyMermaidSettings;
 	private mutationObserver: MutationObserver | null = null;
+	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -55,6 +56,12 @@ export default class PrettyMermaidPlugin extends Plugin {
 		// Clean up any styles we've added
 		this.removePrettyMermaidStyles();
 		
+		// Clear pending debounce timer
+		if (this.mutationDebounceTimer) {
+			clearTimeout(this.mutationDebounceTimer);
+			this.mutationDebounceTimer = null;
+		}
+
 		// Disconnect mutation observer
 		if (this.mutationObserver) {
 			this.mutationObserver.disconnect();
@@ -65,7 +72,16 @@ export default class PrettyMermaidPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const data = await this.loadData();
+		this.settings = { ...DEFAULT_SETTINGS };
+		if (data && typeof data === 'object' && !Array.isArray(data)) {
+			if (typeof data.enabled === 'boolean') {
+				this.settings.enabled = data.enabled;
+			}
+			if (typeof data.theme === 'string' && VALID_THEMES.includes(data.theme as PrettyMermaidSettings['theme'])) {
+				this.settings.theme = data.theme as PrettyMermaidSettings['theme'];
+			}
+		}
 	}
 
 	async saveSettings() {
@@ -336,8 +352,12 @@ export default class PrettyMermaidPlugin extends Plugin {
 			});
 			
 			if (shouldProcess) {
-				// Process new diagrams after a short delay to ensure they're fully rendered
-				setTimeout(() => {
+				// Debounce: cancel any pending processing and schedule a new one
+				if (this.mutationDebounceTimer) {
+					clearTimeout(this.mutationDebounceTimer);
+				}
+				this.mutationDebounceTimer = setTimeout(() => {
+					this.mutationDebounceTimer = null;
 					this.processMermaidDiagrams(document.body);
 				}, 100);
 			}
@@ -388,15 +408,5 @@ class PrettyMermaidSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				}));
 
-		new Setting(containerEl)
-			.setName('Custom CSS')
-			.setDesc('Add custom CSS for additional styling (advanced users)')
-			.addTextArea(text => text
-				.setPlaceholder('Enter custom CSS...')
-				.setValue(this.plugin.settings.customCss)
-				.onChange(async (value) => {
-					this.plugin.settings.customCss = value;
-					await this.plugin.saveSettings();
-				}));
 	}
 }
