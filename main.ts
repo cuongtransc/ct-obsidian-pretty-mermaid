@@ -170,6 +170,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 			return;
 		}
 
+		// Detect and mark user-styled elements BEFORE applying any theme
+		this.markUserStyledElements(element);
+
 		// Add our custom class for styling
 		element.addClass('pretty-mermaid-enhanced');
 
@@ -181,6 +184,46 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 		// Apply multi-color elements for all themes
 		this.applyMultiColorElements(element);
+
+		// Expand SVG viewBox to prevent text clipping from font substitution
+		this.expandSvgViewBox(element);
+	}
+
+	private expandSvgViewBox(element: HTMLElement) {
+		const svg = element.querySelector('svg');
+		if (!svg) return;
+
+		const margin = 10;
+		let viewBox = svg.getAttribute('viewBox');
+
+		if (!viewBox) {
+			// Construct viewBox from width/height attributes
+			const w = parseFloat(svg.getAttribute('width') || '0');
+			const h = parseFloat(svg.getAttribute('height') || '0');
+			if (w === 0 || h === 0) return;
+			viewBox = `0 0 ${w} ${h}`;
+		}
+
+		const parts = viewBox.split(/[\s,]+/).map(Number);
+		if (parts.length !== 4 || parts.some(isNaN)) return;
+
+		const [x, y, w, h] = parts;
+		svg.setAttribute('viewBox', `${x - margin} ${y - margin} ${w + margin * 2} ${h + margin * 2}`);
+	}
+
+	private markUserStyledElements(element: HTMLElement) {
+		const svg = element.querySelector('svg');
+		if (!svg) return;
+
+		// Scan all SVG elements for pre-existing inline fill or stroke styles.
+		// Mermaid applies user `style` directives as inline style attributes,
+		// while default colors come from CSS classes in the SVG's internal <style> block.
+		svg.querySelectorAll('[style]').forEach((el) => {
+			const style = (el as HTMLElement).style;
+			if (style.fill || style.stroke) {
+				el.setAttribute('data-pm-user-styled', '');
+			}
+		});
 	}
 
 	private applyMermaidTheme(element: HTMLElement) {
@@ -313,6 +356,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 	private generateThemeCss(themeVars: Record<string, string>): string {
 		const className = `pretty-mermaid-${this.settings.theme}`;
+		const ns = ':not([data-pm-user-styled])'; // user-style guard
 
 		return `
 			.${className} {
@@ -375,88 +419,88 @@ export default class PrettyMermaidPlugin extends Plugin {
 			}
 
 			/* Apply theme variables to SVG elements */
-			.${className} .cluster rect {
+			.${className} .cluster rect${ns} {
 				fill: var(--mermaid-cluster-bkg) !important;
 				stroke: var(--mermaid-cluster-border) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .node rect,
-			.${className} .node circle,
-			.${className} .node ellipse,
-			.${className} .node polygon {
+			.${className} .node rect${ns},
+			.${className} .node circle${ns},
+			.${className} .node ellipse${ns},
+			.${className} .node polygon${ns} {
 				fill: var(--mermaid-primary-color) !important;
 				stroke: var(--mermaid-primary-border-color) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .edgePath .path {
+			.${className} .edgePath .path${ns} {
 				stroke: var(--mermaid-line-color) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .edgeLabel {
+			.${className} .edgeLabel${ns} {
 				background-color: var(--mermaid-edge-label-background) !important;
 				color: var(--mermaid-primary-text-color) !important;
 			}
 
-			.${className} .actor {
+			.${className} .actor${ns} {
 				fill: var(--mermaid-actor-bkg) !important;
 				stroke: var(--mermaid-actor-border) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .actor-line {
+			.${className} .actor-line${ns} {
 				stroke: var(--mermaid-actor-line-color) !important;
 			}
 
-			.${className} .messageLine0,
-			.${className} .messageLine1 {
+			.${className} .messageLine0${ns},
+			.${className} .messageLine1${ns} {
 				stroke: var(--mermaid-signal-color) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .messageText {
+			.${className} .messageText${ns} {
 				fill: var(--mermaid-signal-text-color) !important;
 			}
 
-			.${className} .note {
+			.${className} .note${ns} {
 				fill: var(--mermaid-note-bkg-color) !important;
 				stroke: var(--mermaid-note-border-color) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .noteText {
+			.${className} .noteText${ns} {
 				fill: var(--mermaid-note-text-color) !important;
 			}
 
-			.${className} .activation0,
-			.${className} .activation1,
-			.${className} .activation2 {
+			.${className} .activation0${ns},
+			.${className} .activation1${ns},
+			.${className} .activation2${ns} {
 				fill: var(--mermaid-activation-bkg-color) !important;
 				stroke: var(--mermaid-activation-border-color) !important;
 				stroke-width: 1px !important;
 			}
 
-			.${className} .labelBox {
+			.${className} .labelBox${ns} {
 				fill: var(--mermaid-label-box-bkg-color) !important;
 				stroke: var(--mermaid-label-box-border-color) !important;
 			}
 
-			.${className} .labelText {
+			.${className} .labelText${ns} {
 				fill: var(--mermaid-label-text-color) !important;
 			}
 
-			.${className} .loopText {
+			.${className} .loopText${ns} {
 				fill: var(--mermaid-loop-text-color) !important;
 			}
 
-			.${className} .loopLine {
+			.${className} .loopLine${ns} {
 				stroke: var(--mermaid-primary-border-color) !important;
 				stroke-width: 2px !important;
 			}
 
-			.${className} .sequenceNumber {
+			.${className} .sequenceNumber${ns} {
 				fill: var(--mermaid-sequence-number-color) !important;
 			}
 		`;
@@ -480,6 +524,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		// Sequence diagram lifelines
 		const actorLines = svg.querySelectorAll('line.actor-line');
 		actorLines.forEach((line, index) => {
+			if (line.hasAttribute('data-pm-user-styled')) return;
 			const colorIndex = index % palette.length;
 			const [, stroke] = palette[colorIndex];
 			(line as SVGLineElement).style.stroke = stroke;
@@ -515,6 +560,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const count = hasTopBottom ? Math.ceil(elements.length / 2) : elements.length;
 
 		elements.forEach((el, index) => {
+			if (el.hasAttribute('data-pm-user-styled')) return;
 			const itemIndex = hasTopBottom ? (index % count) : index;
 			const colorIndex = itemIndex % palette.length;
 			const [fill, stroke] = palette[colorIndex];
@@ -531,6 +577,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 			const [fill, stroke] = palette[colorIndex];
 			const shapes = node.querySelectorAll('rect, circle, ellipse, polygon');
 			shapes.forEach((shape) => {
+				if (shape.hasAttribute('data-pm-user-styled')) return;
 				(shape as SVGElement).style.fill = fill;
 				(shape as SVGElement).style.stroke = stroke;
 			});
@@ -541,6 +588,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		for (let i = 0; i <= 11; i++) {
 			const tasks = svg.querySelectorAll(`.task${i}`);
 			tasks.forEach((task) => {
+				if (task.hasAttribute('data-pm-user-styled')) return;
 				const colorIndex = i % palette.length;
 				const [fill, stroke] = palette[colorIndex];
 				(task as SVGElement).style.fill = fill;
