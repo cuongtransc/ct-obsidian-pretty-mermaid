@@ -53,3 +53,11 @@ run = "node version-bump.mjs && git add manifest.json versions.json"
 [tasks.clean]
 description = "Remove build artifacts"
 run = "rm -rf dist node_modules"
+
+[tasks.deploy]
+description = "Deploy plugin"
+run = """
+cp dist/* ~/Vaults/vault-1/.obsidian/plugins/ct-pretty-mermaid
+cp dist/* ~/Vaults/vault-2/.obsidian/plugins/ct-pretty-mermaid
+"""
+
