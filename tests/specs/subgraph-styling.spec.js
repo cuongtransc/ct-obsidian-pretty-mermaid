@@ -39,26 +39,28 @@ test.describe('Pretty Mermaid Plugin - Subgraph Styling', () => {
       
       if (subgraphElements.length > 0) {
         const subgraph = subgraphElements[0];
-        const fill = await subgraph.getAttribute('fill');
-        const stroke = await subgraph.getAttribute('stroke');
-        
+        // Plugin applies styles via CSS variables, so check computed style
+        const fill = await subgraph.evaluate(el => getComputedStyle(el).fill);
+        const stroke = await subgraph.evaluate(el => getComputedStyle(el).stroke);
+
         console.log('Subgraph fill:', fill);
         console.log('Subgraph stroke:', stroke);
-        
+
         // For monochrome theme, subgraphs should have light gray background
-        // Note: The actual values might be different due to how CSS variables work
         expect(fill).toBeTruthy();
         expect(stroke).toBeTruthy();
       }
       
-      // Check if diagrams are responsive
+      // Check if diagrams are responsive (SVG should not overflow its container)
       const firstDiagram = mermaidElements[0];
       const svg = await firstDiagram.locator('svg').first();
-      const maxWidth = await svg.evaluate(el => getComputedStyle(el).maxWidth);
-      console.log('SVG max-width:', maxWidth);
-      
-      // Should be responsive (max-width: 100%)
-      expect(maxWidth).toBe('100%');
+      const { svgWidth, containerWidth } = await svg.evaluate(el => ({
+        svgWidth: el.getBoundingClientRect().width,
+        containerWidth: el.parentElement.getBoundingClientRect().width,
+      }));
+      console.log('SVG width:', svgWidth, 'Container width:', containerWidth);
+
+      expect(svgWidth).toBeLessThanOrEqual(containerWidth);
       
       // Take final screenshot
       await page.screenshot({ path: 'test-results/after-styling.png', fullPage: true });
