@@ -613,13 +613,22 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 	private addZoomClickHandler(element: HTMLElement) {
 		element.addClass('pretty-mermaid-zoomable');
-		element.addEventListener('click', (e: MouseEvent) => {
-			// Don't open zoom if user is selecting text or clicking a link inside the diagram
-			const target = e.target as HTMLElement;
-			if (target.closest('a')) return;
 
+		// Add an expand button that appears on hover
+		const expandBtn = document.createElement('button');
+		expandBtn.addClass('pretty-mermaid-expand-btn');
+		expandBtn.setAttribute('aria-label', 'Expand diagram');
+		// SVG icon: expand/fullscreen arrows
+		expandBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 1 1 1 1 6"/><polyline points="10 15 15 15 15 10"/><line x1="1" y1="1" x2="6.5" y2="6.5"/><line x1="15" y1="15" x2="9.5" y2="9.5"/></svg>`;
+		expandBtn.addEventListener('click', (e: MouseEvent) => {
+			e.stopPropagation();
+			e.preventDefault();
 			this.openZoomModal(element);
 		});
+
+		// Position the button relative to the diagram
+		element.style.position = 'relative';
+		element.appendChild(expandBtn);
 	}
 
 	private openZoomModal(element: HTMLElement) {
