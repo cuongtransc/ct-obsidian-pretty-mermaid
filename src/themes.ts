@@ -1,0 +1,299 @@
+import { ColorPalette, PrettyMermaidSettings, ThemePalettes } from './types';
+
+export const THEME_PALETTES: Record<PrettyMermaidSettings['theme'], ThemePalettes> = {
+	classic: {
+		light: [
+			['#ECECFF', '#9370DB'],  // purple
+			['#ffffde', '#aaaa33'],  // yellow-green
+			['#E8F5E9', '#4CAF50'],  // green
+			['#FFF3E0', '#FF9800'],  // orange
+			['#FCE4EC', '#E91E63'],  // pink
+			['#E3F2FD', '#2196F3'],  // blue
+			['#FFF8E1', '#FFC107'],  // amber
+			['#F3E5F5', '#9C27B0'],  // deep purple
+		],
+		dark: [
+			['#2A2A4A', '#B39DDB'],  // purple
+			['#3A3A20', '#D4D466'],  // yellow-green
+			['#1B3A1B', '#66BB6A'],  // green
+			['#3E2800', '#FFB74D'],  // orange
+			['#3E1525', '#F06292'],  // pink
+			['#0D2744', '#64B5F6'],  // blue
+			['#3E3200', '#FFD54F'],  // amber
+			['#2A0845', '#CE93D8'],  // deep purple
+		],
+	},
+	monochrome: {
+		light: [
+			['#ffffff', '#6b7280'],  // white
+			['#f9fafb', '#4b5563'],  // near-white
+			['#f3f4f6', '#374151'],  // light gray
+			['#e5e7eb', '#6b7280'],  // gray
+			['#f9fafb', '#9ca3af'],  // soft gray
+			['#f3f4f6', '#4b5563'],  // medium gray
+			['#e5e7eb', '#374151'],  // darker gray
+			['#ffffff', '#9ca3af'],  // white alt
+		],
+		dark: [
+			['#374151', '#9ca3af'],  // dark gray
+			['#3f4756', '#d1d5db'],  // medium dark
+			['#4b5563', '#e5e7eb'],  // lighter dark
+			['#374151', '#6b7280'],  // dark alt
+			['#3f4756', '#9ca3af'],  // medium alt
+			['#4b5563', '#d1d5db'],  // light alt
+			['#374151', '#e5e7eb'],  // dark contrast
+			['#3f4756', '#6b7280'],  // medium contrast
+		],
+	},
+};
+
+export function getActivePalette(theme: PrettyMermaidSettings['theme']): ColorPalette {
+	const isDark = document.body.classList.contains('theme-dark');
+	const palettes = THEME_PALETTES[theme];
+	return isDark ? palettes.dark : palettes.light;
+}
+
+export function getMermaidThemeVariables(theme: PrettyMermaidSettings['theme']): Record<string, string> {
+	if (theme === 'classic') {
+		return {
+			primaryColor: '#ECECFF',
+			primaryTextColor: '#333333',
+			primaryBorderColor: '#9370DB',
+			lineColor: '#333333',
+			sectionBkgColor: '#ffffde',
+			altSectionBkgColor: '#ffffde',
+			gridColor: '#e0e0e0',
+			secondaryColor: '#ffffde',
+			tertiaryColor: '#f9f9f9',
+			background: '#ffffff',
+			mainBkg: '#ECECFF',
+			secondBkg: '#ffffde',
+			tertiaryBkg: '#f9f9f9',
+			clusterBkg: '#ffffde',
+			clusterBorder: '#aaaa33',
+			defaultLinkColor: '#333333',
+			titleColor: '#333333',
+			edgeLabelBackground: '#e8e8e8',
+			actorBorder: '#9370DB',
+			actorBkg: '#ECECFF',
+			actorTextColor: '#333333',
+			actorLineColor: '#333333',
+			signalColor: '#333333',
+			signalTextColor: '#333333',
+			noteBkgColor: '#ffffde',
+			noteBorderColor: '#aaaa33',
+			noteTextColor: '#333333',
+			activationBkgColor: '#f4f4f4',
+			activationBorderColor: '#9370DB',
+			labelBoxBkgColor: '#ECECFF',
+			labelBoxBorderColor: '#9370DB',
+			labelTextColor: '#333333',
+			loopTextColor: '#333333',
+			sequenceNumberColor: '#ffffff',
+			altBackground: '#f9f9f9',
+			nodeTextColor: '#333333',
+			pie1: '#9370DB', pie2: '#aaaa33', pie3: '#4CAF50', pie4: '#FF9800',
+			pie5: '#E91E63', pie6: '#2196F3', pie7: '#FFC107', pie8: '#9C27B0',
+			pie9: '#00BCD4', pie10: '#795548', pie11: '#607D8B', pie12: '#FF5722',
+			c0: '#ECECFF', c1: '#ffffde', c2: '#f9f9f9', c3: '#e0e0e0',
+			c4: '#cccccc', c5: '#b0b0b0', c6: '#999999', c7: '#808080',
+		};
+	} else {
+		return {
+			primaryColor: '#ffffff',
+			primaryTextColor: '#374151',
+			primaryBorderColor: '#6b7280',
+			lineColor: '#9ca3af',
+			sectionBkgColor: '#f3f4f6',
+			altSectionBkgColor: '#f3f4f6',
+			gridColor: '#e5e7eb',
+			secondaryColor: '#f3f4f6',
+			tertiaryColor: '#f9fafb',
+			background: '#f9fafb',
+			mainBkg: '#ffffff',
+			secondBkg: '#f3f4f6',
+			tertiaryBkg: '#f9fafb',
+			clusterBkg: '#f3f4f6',
+			clusterBorder: '#6b7280',
+			defaultLinkColor: '#9ca3af',
+			titleColor: '#374151',
+			edgeLabelBackground: '#ffffff',
+			actorBorder: '#6b7280',
+			actorBkg: '#ffffff',
+			actorTextColor: '#374151',
+			actorLineColor: '#9ca3af',
+			signalColor: '#9ca3af',
+			signalTextColor: '#374151',
+			noteBkgColor: '#f3f4f6',
+			noteBorderColor: '#6b7280',
+			noteTextColor: '#374151',
+			activationBkgColor: '#f9fafb',
+			activationBorderColor: '#6b7280',
+			labelBoxBkgColor: '#ffffff',
+			labelBoxBorderColor: '#6b7280',
+			labelTextColor: '#374151',
+			loopTextColor: '#374151',
+			sequenceNumberColor: '#f9fafb',
+			altBackground: '#f3f4f6',
+			nodeTextColor: '#374151',
+			pie1: '#6b7280', pie2: '#9ca3af', pie3: '#4b5563', pie4: '#d1d5db',
+			pie5: '#374151', pie6: '#e5e7eb', pie7: '#1f2937', pie8: '#f3f4f6',
+			pie9: '#111827', pie10: '#6b7280', pie11: '#4b5563', pie12: '#9ca3af',
+			c0: '#ffffff', c1: '#f3f4f6', c2: '#f9fafb', c3: '#e5e7eb',
+			c4: '#d1d5db', c5: '#9ca3af', c6: '#6b7280', c7: '#374151',
+		};
+	}
+}
+
+export function generateThemeCss(theme: PrettyMermaidSettings['theme']): string {
+	const themeVars = getMermaidThemeVariables(theme);
+	const className = `pretty-mermaid-${theme}`;
+	const ns = ':not([data-pm-user-styled])';
+
+	return `
+		.${className} {
+			--mermaid-primary-color: ${themeVars.primaryColor};
+			--mermaid-primary-text-color: ${themeVars.primaryTextColor};
+			--mermaid-primary-border-color: ${themeVars.primaryBorderColor};
+			--mermaid-line-color: ${themeVars.lineColor};
+			--mermaid-section-bkg-color: ${themeVars.sectionBkgColor};
+			--mermaid-alt-section-bkg-color: ${themeVars.altSectionBkgColor};
+			--mermaid-grid-color: ${themeVars.gridColor};
+			--mermaid-secondary-color: ${themeVars.secondaryColor};
+			--mermaid-tertiary-color: ${themeVars.tertiaryColor};
+			--mermaid-background: ${themeVars.background};
+			--mermaid-main-bkg: ${themeVars.mainBkg};
+			--mermaid-second-bkg: ${themeVars.secondBkg};
+			--mermaid-tertiary-bkg: ${themeVars.tertiaryBkg};
+			--mermaid-cluster-bkg: ${themeVars.clusterBkg};
+			--mermaid-cluster-border: ${themeVars.clusterBorder};
+			--mermaid-default-link-color: ${themeVars.defaultLinkColor};
+			--mermaid-title-color: ${themeVars.titleColor};
+			--mermaid-edge-label-background: ${themeVars.edgeLabelBackground};
+			--mermaid-actor-border: ${themeVars.actorBorder};
+			--mermaid-actor-bkg: ${themeVars.actorBkg};
+			--mermaid-actor-text-color: ${themeVars.actorTextColor};
+			--mermaid-actor-line-color: ${themeVars.actorLineColor};
+			--mermaid-signal-color: ${themeVars.signalColor};
+			--mermaid-signal-text-color: ${themeVars.signalTextColor};
+			--mermaid-note-bkg-color: ${themeVars.noteBkgColor};
+			--mermaid-note-border-color: ${themeVars.noteBorderColor};
+			--mermaid-note-text-color: ${themeVars.noteTextColor};
+			--mermaid-activation-bkg-color: ${themeVars.activationBkgColor};
+			--mermaid-activation-border-color: ${themeVars.activationBorderColor};
+			--mermaid-label-box-bkg-color: ${themeVars.labelBoxBkgColor};
+			--mermaid-label-box-border-color: ${themeVars.labelBoxBorderColor};
+			--mermaid-label-text-color: ${themeVars.labelTextColor};
+			--mermaid-loop-text-color: ${themeVars.loopTextColor};
+			--mermaid-sequence-number-color: ${themeVars.sequenceNumberColor};
+			--mermaid-alt-background: ${themeVars.altBackground};
+			--mermaid-node-text-color: ${themeVars.nodeTextColor};
+			--mermaid-pie1: ${themeVars.pie1};
+			--mermaid-pie2: ${themeVars.pie2};
+			--mermaid-pie3: ${themeVars.pie3};
+			--mermaid-pie4: ${themeVars.pie4};
+			--mermaid-pie5: ${themeVars.pie5};
+			--mermaid-pie6: ${themeVars.pie6};
+			--mermaid-pie7: ${themeVars.pie7};
+			--mermaid-pie8: ${themeVars.pie8};
+			--mermaid-pie9: ${themeVars.pie9};
+			--mermaid-pie10: ${themeVars.pie10};
+			--mermaid-pie11: ${themeVars.pie11};
+			--mermaid-pie12: ${themeVars.pie12};
+			--mermaid-c0: ${themeVars.c0};
+			--mermaid-c1: ${themeVars.c1};
+			--mermaid-c2: ${themeVars.c2};
+			--mermaid-c3: ${themeVars.c3};
+			--mermaid-c4: ${themeVars.c4};
+			--mermaid-c5: ${themeVars.c5};
+			--mermaid-c6: ${themeVars.c6};
+			--mermaid-c7: ${themeVars.c7};
+		}
+
+		/* Apply theme variables to SVG elements */
+		.${className} .cluster rect${ns} {
+			fill: var(--mermaid-cluster-bkg) !important;
+			stroke: var(--mermaid-cluster-border) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .node rect${ns},
+		.${className} .node circle${ns},
+		.${className} .node ellipse${ns},
+		.${className} .node polygon${ns} {
+			fill: var(--mermaid-primary-color) !important;
+			stroke: var(--mermaid-primary-border-color) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .edgePath .path${ns} {
+			stroke: var(--mermaid-line-color) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .edgeLabel${ns} {
+			background-color: var(--mermaid-edge-label-background) !important;
+			color: var(--mermaid-primary-text-color) !important;
+		}
+
+		.${className} .actor${ns} {
+			fill: var(--mermaid-actor-bkg) !important;
+			stroke: var(--mermaid-actor-border) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .actor-line${ns} {
+			stroke: var(--mermaid-actor-line-color) !important;
+		}
+
+		.${className} .messageLine0${ns},
+		.${className} .messageLine1${ns} {
+			stroke: var(--mermaid-signal-color) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .messageText${ns} {
+			fill: var(--mermaid-signal-text-color) !important;
+		}
+
+		.${className} .note${ns} {
+			fill: var(--mermaid-note-bkg-color) !important;
+			stroke: var(--mermaid-note-border-color) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .noteText${ns} {
+			fill: var(--mermaid-note-text-color) !important;
+		}
+
+		.${className} .activation0${ns},
+		.${className} .activation1${ns},
+		.${className} .activation2${ns} {
+			fill: var(--mermaid-activation-bkg-color) !important;
+			stroke: var(--mermaid-activation-border-color) !important;
+			stroke-width: 1px !important;
+		}
+
+		.${className} .labelBox${ns} {
+			fill: var(--mermaid-label-box-bkg-color) !important;
+			stroke: var(--mermaid-label-box-border-color) !important;
+		}
+
+		.${className} .labelText${ns} {
+			fill: var(--mermaid-label-text-color) !important;
+		}
+
+		.${className} .loopText${ns} {
+			fill: var(--mermaid-loop-text-color) !important;
+		}
+
+		.${className} .loopLine${ns} {
+			stroke: var(--mermaid-primary-border-color) !important;
+			stroke-width: 2px !important;
+		}
+
+		.${className} .sequenceNumber${ns} {
+			fill: var(--mermaid-sequence-number-color) !important;
+		}
+	`;
+}

@@ -2,6 +2,11 @@ import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
 import { copyFileSync, mkdirSync } from "fs";
+import { dirname, resolve } from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = resolve(__dirname, "..");
 
 const banner =
 `/*
@@ -16,7 +21,7 @@ const context = await esbuild.context({
 	banner: {
 		js: banner,
 	},
-	entryPoints: ["main.ts"],
+	entryPoints: [resolve(root, "src/main.ts")],
 	bundle: true,
 	external: [
 		"obsidian",
@@ -38,14 +43,15 @@ const context = await esbuild.context({
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
-	outdir: "dist",
+	outdir: resolve(root, "dist"),
 	minify: prod,
 });
 
 function copyAssets() {
-	mkdirSync("dist", { recursive: true });
-	copyFileSync("styles.css", "dist/styles.css");
-	copyFileSync("manifest.json", "dist/manifest.json");
+	const dist = resolve(root, "dist");
+	mkdirSync(dist, { recursive: true });
+	copyFileSync(resolve(root, "src/styles.css"), resolve(dist, "styles.css"));
+	copyFileSync(resolve(root, "manifest.json"), resolve(dist, "manifest.json"));
 }
 
 if (prod) {

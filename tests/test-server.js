@@ -2,6 +2,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const root = path.resolve(__dirname, '..');
+
 const server = http.createServer((req, res) => {
   console.log(`${req.method} ${req.url}`);
   
@@ -154,7 +156,7 @@ classDiagram
 </html>
     `);
   } else if (req.url === '/styles.css') {
-    const cssPath = path.join(__dirname, 'styles.css');
+    const cssPath = path.join(root, 'src/styles.css');
     if (fs.existsSync(cssPath)) {
       res.writeHead(200, { 'Content-Type': 'text/css' });
       res.end(fs.readFileSync(cssPath));
@@ -163,7 +165,7 @@ classDiagram
       res.end('CSS file not found');
     }
   } else if (req.url === '/main.js') {
-    const jsPath = path.join(__dirname, 'main.js');
+    const jsPath = path.join(root, 'dist/main.js');
     if (fs.existsSync(jsPath)) {
       res.writeHead(200, { 'Content-Type': 'application/javascript' });
       res.end(fs.readFileSync(jsPath));

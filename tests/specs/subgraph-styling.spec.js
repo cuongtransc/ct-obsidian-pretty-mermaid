@@ -4,7 +4,7 @@ test.describe('Pretty Mermaid Plugin - Subgraph Styling', () => {
   test('should apply monochrome theme to subgraphs', async ({ page }) => {
     // Start the test server
     const { spawn } = require('child_process');
-    const server = spawn('node', ['test-server.js'], { cwd: process.cwd() });
+    const server = spawn('node', ['tests/test-server.js'], { cwd: process.cwd() });
     
     // Wait for server to start
     await new Promise(resolve => setTimeout(resolve, 2000));

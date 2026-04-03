@@ -18,15 +18,15 @@ run = "npm install"
 alias = "b"
 description = "Production build"
 depends = ["install"]
-sources = ["main.ts", "tsconfig.json", "esbuild.config.mjs"]
+sources = ["src/**/*.ts", "src/styles.css", "tsconfig.json", "scripts/esbuild.config.mjs"]
 outputs = ["dist/main.js"]
-run = "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+run = "tsc -noEmit -skipLibCheck && node scripts/esbuild.config.mjs production"
 
 [tasks.dev]
 alias = "d"
 description = "Start dev build with file watcher"
 depends = ["install"]
-run = "node esbuild.config.mjs"
+run = "node scripts/esbuild.config.mjs"
 
 [tasks.typecheck]
 alias = "tc"
@@ -38,17 +38,17 @@ run = "tsc -noEmit -skipLibCheck"
 alias = "t"
 description = "Run all Playwright tests"
 depends = ["install"]
-run = "playwright test"
+run = "playwright test --config tests/playwright.config.ts"
 
 [tasks."test-server"]
 alias = "ts"
 description = "Start test server on port 3000"
 depends = ["install"]
-run = "node test-server.js"
+run = "node tests/test-server.js"
 
 [tasks.version]
 description = "Bump version in manifest and versions files"
-run = "node version-bump.mjs && git add manifest.json versions.json"
+run = "node scripts/version-bump.mjs && git add manifest.json versions.json"
 
 [tasks.clean]
 description = "Remove build artifacts"
