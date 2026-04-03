@@ -72,6 +72,14 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private mutationObserver: MutationObserver | null = null;
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private zoomOverlay: HTMLElement | null = null;
+	private zoomScale: number = 1;
+	private panX: number = 0;
+	private panY: number = 0;
+	private isPanning: boolean = false;
+	private panStartX: number = 0;
+	private panStartY: number = 0;
+	private boundCloseOnEscape: ((e: KeyboardEvent) => void) | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -133,6 +141,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 			this.themeObserver = null;
 		}
 
+		// Close zoom modal if open
+		this.closeZoomModal();
+
 		console.log('Pretty Mermaid plugin unloaded');
 	}
 
@@ -187,6 +198,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 		// Expand SVG viewBox to prevent text clipping from font substitution
 		this.expandSvgViewBox(element);
+
+		// Add click-to-zoom handler
+		this.addZoomClickHandler(element);
 	}
 
 	private expandSvgViewBox(element: HTMLElement) {
@@ -595,6 +609,181 @@ export default class PrettyMermaidPlugin extends Plugin {
 				(task as SVGElement).style.stroke = stroke;
 			});
 		}
+	}
+
+	private addZoomClickHandler(element: HTMLElement) {
+		element.addClass('pretty-mermaid-zoomable');
+		element.addEventListener('click', (e: MouseEvent) => {
+			// Don't open zoom if user is selecting text or clicking a link inside the diagram
+			const target = e.target as HTMLElement;
+			if (target.closest('a')) return;
+
+			this.openZoomModal(element);
+		});
+	}
+
+	private openZoomModal(element: HTMLElement) {
+		// Don't open if already open
+		if (this.zoomOverlay) return;
+
+		const svg = element.querySelector('svg');
+		if (!svg) return;
+
+		// Reset zoom/pan state
+		this.zoomScale = 1;
+		this.panX = 0;
+		this.panY = 0;
+
+		// Create overlay
+		const overlay = document.createElement('div');
+		overlay.addClass('pretty-mermaid-zoom-overlay');
+		this.zoomOverlay = overlay;
+
+		// Create container for the SVG
+		const container = document.createElement('div');
+		container.addClass('pretty-mermaid-zoom-container');
+
+		// Clone the SVG into the container
+		const svgClone = svg.cloneNode(true) as SVGElement;
+		svgClone.removeAttribute('width');
+		svgClone.removeAttribute('height');
+		svgClone.style.width = '';
+		svgClone.style.height = '';
+		svgClone.addClass('pretty-mermaid-zoom-svg');
+		container.appendChild(svgClone);
+
+		// Create close button
+		const closeBtn = document.createElement('button');
+		closeBtn.addClass('pretty-mermaid-zoom-close');
+		closeBtn.setAttribute('aria-label', 'Close zoom view');
+		closeBtn.innerHTML = '&times;';
+		closeBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			this.closeZoomModal();
+		});
+
+		// Create zoom controls
+		const controls = document.createElement('div');
+		controls.addClass('pretty-mermaid-zoom-controls');
+
+		const zoomInBtn = document.createElement('button');
+		zoomInBtn.textContent = '+';
+		zoomInBtn.setAttribute('aria-label', 'Zoom in');
+		zoomInBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			this.zoomBy(0.25, container);
+		});
+
+		const zoomResetBtn = document.createElement('button');
+		zoomResetBtn.textContent = 'Reset';
+		zoomResetBtn.setAttribute('aria-label', 'Reset zoom');
+		zoomResetBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			this.zoomScale = 1;
+			this.panX = 0;
+			this.panY = 0;
+			this.applyZoomTransform(container);
+		});
+
+		const zoomOutBtn = document.createElement('button');
+		zoomOutBtn.textContent = '-';
+		zoomOutBtn.setAttribute('aria-label', 'Zoom out');
+		zoomOutBtn.addEventListener('click', (e) => {
+			e.stopPropagation();
+			this.zoomBy(-0.25, container);
+		});
+
+		controls.appendChild(zoomInBtn);
+		controls.appendChild(zoomResetBtn);
+		controls.appendChild(zoomOutBtn);
+
+		overlay.appendChild(container);
+		overlay.appendChild(closeBtn);
+		overlay.appendChild(controls);
+
+		// Close on backdrop click
+		overlay.addEventListener('click', (e) => {
+			if (e.target === overlay) {
+				this.closeZoomModal();
+			}
+		});
+
+		// Mouse wheel zoom
+		container.addEventListener('wheel', (e) => {
+			e.preventDefault();
+			const delta = e.deltaY > 0 ? -0.1 : 0.1;
+			this.zoomBy(delta, container);
+		}, { passive: false });
+
+		// Pan with mouse drag
+		container.addEventListener('mousedown', (e) => {
+			if (e.button !== 0) return; // left click only
+			this.isPanning = true;
+			this.panStartX = e.clientX - this.panX;
+			this.panStartY = e.clientY - this.panY;
+			container.style.cursor = 'grabbing';
+			e.preventDefault();
+		});
+
+		container.addEventListener('mousemove', (e) => {
+			if (!this.isPanning) return;
+			this.panX = e.clientX - this.panStartX;
+			this.panY = e.clientY - this.panStartY;
+			this.applyZoomTransform(container);
+		});
+
+		const stopPan = () => {
+			this.isPanning = false;
+			container.style.cursor = 'grab';
+		};
+		container.addEventListener('mouseup', stopPan);
+		container.addEventListener('mouseleave', stopPan);
+
+		// Escape to close
+		this.boundCloseOnEscape = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				this.closeZoomModal();
+			}
+		};
+		document.addEventListener('keydown', this.boundCloseOnEscape);
+
+		// Add to DOM
+		document.body.appendChild(overlay);
+
+		// Trigger entrance animation
+		requestAnimationFrame(() => {
+			overlay.addClass('pretty-mermaid-zoom-active');
+		});
+	}
+
+	private zoomBy(delta: number, container: HTMLElement) {
+		const newScale = Math.max(0.1, Math.min(10, this.zoomScale + delta));
+		this.zoomScale = newScale;
+		this.applyZoomTransform(container);
+	}
+
+	private applyZoomTransform(container: HTMLElement) {
+		const svg = container.querySelector('svg');
+		if (!svg) return;
+		svg.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoomScale})`;
+	}
+
+	private closeZoomModal() {
+		if (!this.zoomOverlay) return;
+
+		// Remove escape listener
+		if (this.boundCloseOnEscape) {
+			document.removeEventListener('keydown', this.boundCloseOnEscape);
+			this.boundCloseOnEscape = null;
+		}
+
+		// Animate out
+		this.zoomOverlay.removeClass('pretty-mermaid-zoom-active');
+		const overlay = this.zoomOverlay;
+		setTimeout(() => {
+			overlay.remove();
+		}, 200);
+		this.zoomOverlay = null;
 	}
 
 	private removePrettyMermaidStyles() {
