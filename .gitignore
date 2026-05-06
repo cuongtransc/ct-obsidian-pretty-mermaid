@@ -40,6 +40,7 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+tests/e2e/plugin-bundle.js
 
 # Plugin development
 *.tgz

@@ -9,6 +9,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private mutationObserver: MutationObserver | null = null;
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private svgWaitObservers: MutationObserver[] = [];
 	private zoomModal = new ZoomModal();
 
 	async onload() {
@@ -19,9 +20,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.registerMarkdownPostProcessor((element) => {
 			if (this.settings.enabled) {
 				this.processMermaidDiagrams(element);
-				setTimeout(() => {
-					this.processMermaidDiagrams(element);
-				}, 100);
 			}
 		});
 
@@ -59,6 +57,12 @@ export default class PrettyMermaidPlugin extends Plugin {
 			this.themeObserver = null;
 		}
 
+		this.svgWaitObservers.forEach((obs) => obs.disconnect());
+		this.svgWaitObservers = [];
+		document.querySelectorAll('[data-pm-observing]').forEach((el) => {
+			el.removeAttribute('data-pm-observing');
+		});
+
 		this.zoomModal.close();
 
 		console.log('Pretty Mermaid plugin unloaded');
@@ -89,51 +93,41 @@ export default class PrettyMermaidPlugin extends Plugin {
 		});
 	}
 
+	private isSvgReady(element: HTMLElement): boolean {
+		const svg = element.querySelector('svg');
+		return svg !== null && svg.childElementCount > 0;
+	}
+
 	private enhanceMermaidDiagram(element: HTMLElement) {
 		if (element.hasClass('pretty-mermaid-enhanced')) {
 			return;
 		}
 
-		this.markUserStyledElements(element);
+		if (!this.isSvgReady(element)) {
+			this.observeUntilSvgReady(element);
+			return;
+		}
+
 		element.addClass('pretty-mermaid-enhanced');
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
 		this.applyMermaidTheme();
 		this.applyMultiColorElements(element);
-		this.expandSvgViewBox(element);
 		this.zoomModal.addExpandButton(element);
 	}
 
-	private expandSvgViewBox(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
+	private observeUntilSvgReady(element: HTMLElement) {
+		if (element.hasAttribute('data-pm-observing')) return;
+		element.setAttribute('data-pm-observing', '');
 
-		const margin = 10;
-		let viewBox = svg.getAttribute('viewBox');
-
-		if (!viewBox) {
-			const w = parseFloat(svg.getAttribute('width') || '0');
-			const h = parseFloat(svg.getAttribute('height') || '0');
-			if (w === 0 || h === 0) return;
-			viewBox = `0 0 ${w} ${h}`;
-		}
-
-		const parts = viewBox.split(/[\s,]+/).map(Number);
-		if (parts.length !== 4 || parts.some(isNaN)) return;
-
-		const [x, y, w, h] = parts;
-		svg.setAttribute('viewBox', `${x - margin} ${y - margin} ${w + margin * 2} ${h + margin * 2}`);
-	}
-
-	private markUserStyledElements(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		svg.querySelectorAll('[style]').forEach((el) => {
-			const style = (el as HTMLElement).style;
-			if (style.fill || style.stroke) {
-				el.setAttribute('data-pm-user-styled', '');
+		const observer = new MutationObserver(() => {
+			if (this.isSvgReady(element)) {
+				observer.disconnect();
+				element.removeAttribute('data-pm-observing');
+				this.enhanceMermaidDiagram(element);
 			}
 		});
+		observer.observe(element, { childList: true, subtree: true });
+		this.svgWaitObservers.push(observer);
 	}
 
 	private applyMermaidTheme() {
@@ -159,12 +153,11 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 		const actorLines = svg.querySelectorAll('line.actor-line');
 		actorLines.forEach((line, index) => {
-			if (line.hasAttribute('data-pm-user-styled')) return;
 			const colorIndex = index % palette.length;
 			const [, stroke] = palette[colorIndex];
-			(line as SVGLineElement).style.stroke = stroke;
-			(line as SVGLineElement).style.strokeWidth = '1.5px';
-			(line as SVGLineElement).style.strokeDasharray = '4,4';
+			(line as SVGLineElement).style.setProperty('stroke', stroke, 'important');
+			(line as SVGLineElement).style.setProperty('stroke-width', '1.5px', 'important');
+			(line as SVGLineElement).style.setProperty('stroke-dasharray', '4,4', 'important');
 		});
 
 		this.colorFlowchartNodes(svg, palette);
@@ -186,13 +179,12 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const count = hasTopBottom ? Math.ceil(elements.length / 2) : elements.length;
 
 		elements.forEach((el, index) => {
-			if (el.hasAttribute('data-pm-user-styled')) return;
 			const itemIndex = hasTopBottom ? (index % count) : index;
 			const colorIndex = itemIndex % palette.length;
 			const [fill, stroke] = palette[colorIndex];
 			const svgEl = el as SVGElement;
-			svgEl.style.fill = fill;
-			svgEl.style.stroke = stroke;
+			svgEl.style.setProperty('fill', fill, 'important');
+			svgEl.style.setProperty('stroke', stroke, 'important');
 		});
 	}
 
@@ -203,9 +195,8 @@ export default class PrettyMermaidPlugin extends Plugin {
 			const [fill, stroke] = palette[colorIndex];
 			const shapes = node.querySelectorAll('rect, circle, ellipse, polygon');
 			shapes.forEach((shape) => {
-				if (shape.hasAttribute('data-pm-user-styled')) return;
-				(shape as SVGElement).style.fill = fill;
-				(shape as SVGElement).style.stroke = stroke;
+				(shape as SVGElement).style.setProperty('fill', fill, 'important');
+				(shape as SVGElement).style.setProperty('stroke', stroke, 'important');
 			});
 		});
 	}
@@ -214,11 +205,10 @@ export default class PrettyMermaidPlugin extends Plugin {
 		for (let i = 0; i <= 11; i++) {
 			const tasks = svg.querySelectorAll(`.task${i}`);
 			tasks.forEach((task) => {
-				if (task.hasAttribute('data-pm-user-styled')) return;
 				const colorIndex = i % palette.length;
 				const [fill, stroke] = palette[colorIndex];
-				(task as SVGElement).style.fill = fill;
-				(task as SVGElement).style.stroke = stroke;
+				(task as SVGElement).style.setProperty('fill', fill, 'important');
+				(task as SVGElement).style.setProperty('stroke', stroke, 'important');
 			});
 		}
 	}
@@ -264,6 +254,14 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 							if (element.querySelectorAll && element.querySelectorAll('.mermaid').length > 0) {
 								shouldProcess = true;
+							}
+
+							// Detect SVG being injected into an already-existing .mermaid container
+							if (element.tagName === 'svg' || element.tagName === 'SVG') {
+								const parent = element.closest('.mermaid');
+								if (parent && !parent.classList.contains('pretty-mermaid-enhanced')) {
+									shouldProcess = true;
+								}
 							}
 						}
 					});

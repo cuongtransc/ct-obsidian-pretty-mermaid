@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Pretty Mermaid E2E Test - Obsidian Plugin Simulation</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .markdown-reading-view { max-width: 900px; margin: 0 auto; }
+    .cm-preview-code-block { margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <!--
+    This page simulates Obsidian's rendering lifecycle:
+    1. Plugin loads and registers post-processors (onload)
+    2. Obsidian's markdown renderer creates code block containers
+    3. Post-processors fire on those containers (no .mermaid yet)
+    4. Obsidian's Mermaid post-processor creates .mermaid div (async)
+    5. Mermaid.js renders SVG into the div (async)
+    The plugin must detect and style diagrams across all timing scenarios.
+  -->
+
+  <div class="markdown-reading-view" id="reading-view">
+    <!-- Diagrams will be injected here by the test harness -->
+  </div>
+
+  <script src="/obsidian-mock.js"></script>
+  <script>
+    // Disable Mermaid auto-start — we'll render manually to control timing
+    mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+    // Mock Obsidian app and workspace
+    const mockWorkspace = {
+      _handlers: {},
+      on(event, callback) {
+        if (!this._handlers[event]) this._handlers[event] = [];
+        this._handlers[event].push(callback);
+        return { event, callback };
+      },
+      trigger(event) {
+        (this._handlers[event] || []).forEach(fn => fn());
+      }
+    };
+
+    window.__obsidianApp = {
+      workspace: mockWorkspace,
+    };
+    window.__obsidianPluginData = null;
+    window.__pluginPostProcessors = [];
+  </script>
+  <script src="/plugin-bundle.js"></script>
+  <script>
+    // --- Test Harness API ---
+
+    let pluginInstance = null;
+
+    /**
+     * Initialize the actual plugin (calls onload).
+     */
+    window.__initPlugin = async function() {
+      const PluginClass = PluginModule.default;
+      pluginInstance = new PluginClass();
+      pluginInstance.app = window.__obsidianApp;
+      await pluginInstance.onload();
+      return true;
+    };
+
+    /**
+     * Render Mermaid SVG safely using DOM methods (no innerHTML).
+     */
+    function renderMermaidSvgInto(mermaidDiv, diagramCode) {
+      return new Promise((resolve, reject) => {
+        const id = 'mermaid-' + Math.random().toString(36).slice(2, 8);
+        mermaid.render(id, diagramCode).then(({ svg }) => {
+          // Parse the SVG string safely via DOMParser
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(svg, 'image/svg+xml');
+          const svgEl = doc.documentElement;
+          // Clear and append
+          while (mermaidDiv.firstChild) mermaidDiv.removeChild(mermaidDiv.firstChild);
+          mermaidDiv.appendChild(document.adoptNode(svgEl));
+          resolve();
+        }).catch(reject);
+      });
+    }
+
+    /**
+     * Simulate Obsidian's full rendering lifecycle for a mermaid diagram.
+     *
+     * Phase 1: Obsidian creates a code block container and fires post-processors
+     * Phase 2: After delay, Obsidian's Mermaid processor creates .mermaid div
+     * Phase 3: After delay, Mermaid.js renders SVG into the container
+     */
+    window.__injectDiagram = function(diagramCode, opts) {
+      opts = opts || {};
+      const mermaidDivDelay = opts.mermaidDivDelay != null ? opts.mermaidDivDelay : 50;
+      const svgRenderDelay = opts.svgRenderDelay != null ? opts.svgRenderDelay : 100;
+
+      const readingView = document.getElementById('reading-view');
+
+      // Phase 1: Code block container
+      const codeBlock = document.createElement('div');
+      codeBlock.className = 'cm-preview-code-block';
+      readingView.appendChild(codeBlock);
+
+      // Fire post-processors (just like Obsidian)
+      var postProcessors = window.__pluginPostProcessors || [];
+      postProcessors.forEach(function(pp) { pp(codeBlock); });
+
+      // Phase 2: .mermaid div created (delayed)
+      setTimeout(function() {
+        const mermaidDiv = document.createElement('div');
+        mermaidDiv.className = 'mermaid';
+        mermaidDiv.textContent = diagramCode;
+        codeBlock.appendChild(mermaidDiv);
+
+        // Fire post-processors again
+        postProcessors.forEach(function(pp) { pp(codeBlock); });
+
+        // Phase 3: SVG renders (delayed)
+        setTimeout(function() {
+          renderMermaidSvgInto(mermaidDiv, diagramCode).catch(function(e) {
+            console.error('Mermaid render error:', e);
+          });
+        }, svgRenderDelay);
+      }, mermaidDivDelay);
+    };
+
+    /**
+     * Inject diagram where .mermaid div already exists but SVG renders later.
+     */
+    window.__injectPreExistingDiagram = function(diagramCode, svgDelay) {
+      svgDelay = svgDelay != null ? svgDelay : 100;
+
+      const readingView = document.getElementById('reading-view');
+      const codeBlock = document.createElement('div');
+      codeBlock.className = 'cm-preview-code-block';
+
+      const mermaidDiv = document.createElement('div');
+      mermaidDiv.className = 'mermaid';
+      codeBlock.appendChild(mermaidDiv);
+      readingView.appendChild(codeBlock);
+
+      // Fire post-processors — .mermaid exists but no SVG yet
+      var postProcessors = window.__pluginPostProcessors || [];
+      postProcessors.forEach(function(pp) { pp(codeBlock); });
+
+      // SVG renders after delay
+      setTimeout(function() {
+        renderMermaidSvgInto(mermaidDiv, diagramCode).catch(function(e) {
+          console.error('Mermaid render error:', e);
+        });
+      }, svgDelay);
+    };
+
+    /**
+     * Trigger active-leaf-change event.
+     */
+    window.__triggerLeafChange = function() {
+      mockWorkspace.trigger('active-leaf-change');
+    };
+
+    /**
+     * Unload the plugin.
+     */
+    window.__unloadPlugin = function() {
+      if (pluginInstance) {
+        pluginInstance.onunload();
+        pluginInstance = null;
+      }
+    };
+
+    /**
+     * Clear all diagrams.
+     */
+    window.__clearDiagrams = function() {
+      var view = document.getElementById('reading-view');
+      while (view.firstChild) view.removeChild(view.firstChild);
+    };
+  </script>
+</body>
+</html>

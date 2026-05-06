@@ -148,7 +148,7 @@ export function getMermaidThemeVariables(theme: PrettyMermaidSettings['theme']):
 export function generateThemeCss(theme: PrettyMermaidSettings['theme']): string {
 	const themeVars = getMermaidThemeVariables(theme);
 	const className = `pretty-mermaid-${theme}`;
-	const ns = ':not([data-pm-user-styled])';
+	const ns = '';
 
 	return `
 		.${className} {
