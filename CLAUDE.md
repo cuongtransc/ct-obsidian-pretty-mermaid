@@ -22,7 +22,7 @@ This project is in the early planning/initialization phase. When implementing fe
 
 ## Development Plan
 
-See `DEVELOPMENT_PLAN.md` for the complete development roadmap with automated testing cycles.
+See `docs/02-development-plan.md` for the complete development roadmap with automated testing cycles.
 
 ## License
 

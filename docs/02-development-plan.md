@@ -144,15 +144,23 @@ Each cycle focuses on a specific feature set with automated verification to ensu
 ### **Test Structure**
 ```
 tests/
-├── fixtures/
-│   ├── sample-diagrams.md    # Test Mermaid diagrams
-│   └── test-vault/           # Minimal Obsidian vault
-├── visual/
-│   ├── baseline/             # Golden screenshots
-│   └── screenshots/          # Current test screenshots
-└── specs/
-    ├── visual-regression.spec.ts
-    └── functionality.spec.ts
+├── fixtures/                       # Sample Mermaid markdown for visual tests
+├── manual/                         # Manual reproduction scenarios
+├── e2e/                            # E2E harness (build + Obsidian mock)
+│   ├── build-test-bundle.mjs       # esbuild: bundles src/main.ts with shim
+│   ├── obsidian-shim.js            # Compile-time `require('obsidian')` mock
+│   ├── obsidian-mock.js            # Runtime DOM helpers (addClass, etc.)
+│   ├── test-page.html              # Obsidian render-lifecycle simulator
+│   └── test-server.js              # Static server (port via PORT env var)
+├── specs/
+│   ├── basic.spec.ts               # Visual regression baseline
+│   ├── subgraph-styling.spec.js    # Subgraph palette assertions
+│   ├── color-override.spec.js      # Inline style override semantics
+│   ├── e2e-plugin.spec.js          # Full plugin lifecycle in a browser
+│   └── e2e-css-override.spec.js    # CSS specificity regression (computed styles)
+├── playwright.config.ts
+├── test-server.js                  # Visual fixture server
+└── test-server-color.js            # Color-override fixture server
 ```
 
 ### **Test Types**
@@ -178,30 +186,48 @@ tests/
 - Various diagram complexities
 
 ### **Automation Commands**
+
+The project uses [mise](https://mise.jdx.dev/) for task orchestration. See
+`mise.toml` for the full task definitions.
+
 ```bash
+# Setup
+mise run install              # Install dependencies (alias: i)
+mise run clean                # Remove dist/ and node_modules/
+
 # Development
-npm run dev                    # Hot reload development
-npm run build                  # Build plugin
+mise run dev                  # Watch-mode esbuild (alias: d)
+mise run build                # Production build (alias: b) — depends on lint
+mise run deploy               # Copy dist/ to local Obsidian vaults
 
-# Testing
-npm run test:visual           # Run visual regression tests
-npm run test:functional       # Run functionality tests
-npm run test:all              # Run all tests
-npm run test:update           # Update visual baselines
+# Quality
+mise run lint                 # tsc -noEmit static analysis (alias: l)
+mise run test                 # Full Playwright suite (alias: t)
+mise run test-server          # E2E test server, port 3000 (alias: ts)
 
-# CI/CD
-npm run test:ci               # Run tests in CI environment
+# CI
+mise run ci                   # lint + build + test
+```
+
+Direct Playwright invocations remain available for targeted spec filters:
+
+```bash
+npx playwright test                                      # all specs
+npx playwright test --grep visual                        # visual regression
+npx playwright test tests/specs/e2e-css-override         # CSS regression
+npx playwright test --update-snapshots                   # refresh baselines
 ```
 
 ### **Development Workflow**
 
-1. **Make Changes**: Edit plugin code
-2. **Auto-Verify**: Run `npm run test:visual`
-3. **Review Results**: 
-   - ✅ Tests pass → Continue development
-   - ❌ Tests fail → Review diff images
-4. **Update Baselines**: If changes are intentional
+1. **Make Changes**: Edit plugin code under `src/`
+2. **Auto-Verify**: `mise run lint && mise run test`
+3. **Review Results**:
+   - Tests pass → continue
+   - Tests fail → inspect `playwright-report/` and diff images under `test-results/`
+4. **Update Baselines**: `npx playwright test --update-snapshots` if changes are intentional
 5. **Manual Check**: Only when tests fail or for final review
+6. **Pre-commit**: `mise run ci` runs the full lint + build + test pipeline
 
 ### **CI/CD Integration**
 - Run tests on every commit
@@ -214,10 +240,18 @@ npm run test:ci               # Run tests in CI environment
 ## Technical Architecture
 
 ### **Plugin Structure**
-- **Main Plugin Class**: Core plugin logic and lifecycle
-- **Mermaid Processor**: Detect and enhance Mermaid diagrams
-- **Style Manager**: Handle CSS injection and theme switching
-- **Settings Manager**: User configuration and persistence
+
+```
+src/
+├── main.ts        Plugin lifecycle, post-processor, MutationObservers, palette application
+├── themes.ts      Color palettes (light/dark), CSS variable + theme CSS generation
+├── styles.css     Static CSS: layout, base theme rules, dark-mode filter reset, zoom UI
+├── zoom.ts        Hover expand button + fullscreen pan/zoom modal
+├── settings.ts    Settings tab UI (enable/disable, theme picker)
+└── types.ts       PrettyMermaidSettings, ColorPalette
+```
+
+See `docs/01-architecture.md` for the full render-flow and observer architecture.
 
 ### **Key Technologies**
 - **TypeScript**: Type-safe plugin development

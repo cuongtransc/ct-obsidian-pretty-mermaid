@@ -16,15 +16,16 @@ Obsidian's built-in Mermaid post-processor:
         |
         v
 Our registerMarkdownPostProcessor fires:
-  1. processMermaidDiagrams(element) — try to enhance immediately
-  2. waitForMermaidSvgs(element) — if SVG not ready, watch with MutationObserver
+  1. processMermaidDiagrams(element)
+  2. Each `.mermaid` container --> enhanceMermaidDiagram(element)
         |
-        +--> SVG already rendered? --> enhanceMermaidDiagram() --> done
+        +--> isSvgReady === true  --> apply theme + palette colors --> done
         |
-        +--> SVG not yet rendered? --> per-element MutationObserver
-                                        watches for childList changes
+        +--> isSvgReady === false --> observeUntilSvgReady(element)
+                                        attaches per-element MutationObserver
+                                        (childList, subtree)
                                         fires instantly when SVG appears
-                                        calls enhanceMermaidDiagram()
+                                        disconnects, re-enters enhanceMermaidDiagram
 ```
 
 ## Component Overview
@@ -51,9 +52,10 @@ src/
 
 ### Layer 2: Inline Styles (`applyMultiColorElements`)
 
-- Directly sets `element.style.fill` and `element.style.stroke` on SVG elements
+- Sets fill/stroke via `element.style.setProperty(prop, value, 'important')` on SVG elements
 - Applies a rotating color palette (8 colors) for visual variety across nodes
-- Inline styles have highest CSS specificity — guarantees override of both Mermaid defaults and Obsidian CSS
+- Inline `!important` is the **only** declaration that beats both Mermaid defaults
+  AND the plugin's own stylesheet `!important` rules — see Key Design Decision #4
 - Handles: flowchart nodes, sequence actors, class/state diagram elements, gantt tasks, clusters
 
 ### Why Both Layers?
@@ -141,9 +143,22 @@ Click expand button:
 
 3. **MutationObserver over polling** — Per-element observers fire the instant the SVG appears, eliminating the delay of setTimeout-based polling.
 
-4. **Inline styles for color overrides** — CSS `!important` cannot override inline `style` attributes that Mermaid.js may set. Our inline style assignments run last and guarantee the final appearance.
+4. **Inline `!important` for palette colors** — The plugin's own `styles.css` and
+   `generateThemeCss()` emit base-color rules with `!important` (e.g.
+   `.pretty-mermaid-classic .node rect { fill: #ECECFF !important; }`). A
+   stylesheet `!important` declaration beats a *plain* inline style, so the JS
+   palette has to use `style.setProperty(prop, value, 'important')` to win.
+   Without this, all nodes render with the uniform CSS color in-note and the
+   palette is only visible in the cloned-SVG zoom modal (which escapes
+   `.pretty-mermaid-*` scope).
 
 5. **Observer built into `enhanceMermaidDiagram`** — Previously, per-element observers were only set up from the post-processor path. The global MutationObserver would detect `.mermaid` containers but silently bail if SVG wasn't ready, with no retry. Now `enhanceMermaidDiagram` itself calls `observeUntilSvgReady` when SVG isn't ready, so every code path gets automatic retry.
+
+6. **Neutralize Obsidian's dark-mode SVG filter** — Obsidian applies
+   `filter: invert(100%) hue-rotate(180deg) saturate(1.25)` to `.mermaid > svg`
+   in dark themes. Since the plugin manages its own dark palette via
+   `themes.ts`, the inversion would render colors wrong. `styles.css` resets
+   `filter: none !important` on `.theme-dark .pretty-mermaid-enhanced > svg`.
 
 ## E2E Testing Architecture
 
@@ -180,6 +195,10 @@ tests/e2e/
 ### Running tests
 
 ```bash
-npx playwright test                          # all tests
-npx playwright test tests/specs/e2e-plugin   # E2E only
+mise run test                                  # all Playwright tests
+mise run lint                                  # tsc -noEmit static analysis
+mise run ci                                    # lint + build + test pipeline
+mise run test-server                           # start E2E dev server (port 3000)
+npx playwright test tests/specs/e2e-plugin     # E2E spec only
+npx playwright test tests/specs/e2e-css-override  # CSS-specificity regression
 ```

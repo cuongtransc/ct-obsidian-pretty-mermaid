@@ -18,7 +18,7 @@ Pretty Mermaid 🧜‍♀️ - Make your Mermaid diagrams actually pretty. Enhan
 
 ## 📸 Screenshots
 
-*See `SHOWCASE.md` for complete examples with both themes!*
+*See `docs/03-showcase.md` for complete examples with both themes!*
 
 ## 🚀 Installation
 
@@ -99,7 +99,7 @@ npm run test:all
 
 ## 🤝 Contributing
 
-We welcome contributions! Please see our development roadmap in `DEVELOPMENT_PLAN.md`.
+We welcome contributions! Please see our development roadmap in `docs/02-development-plan.md`.
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
