@@ -78,7 +78,7 @@ test.describe('Pretty Mermaid Plugin - Color Override & Sizing', () => {
     expect(allStyled).toBe(true);
   });
 
-  test('should not have data-pm-user-styled attributes on any elements', async ({ page }) => {
+  test('should not tag diagrams without style directives as user-styled', async ({ page }) => {
     await page.goto('http://localhost:3001');
     await page.waitForSelector('.mermaid svg', { timeout: 10000 });
     await page.waitForTimeout(1000);
@@ -87,7 +87,8 @@ test.describe('Pretty Mermaid Plugin - Color Override & Sizing', () => {
       window.__applyPluginStyles();
     });
 
-    // The removed markUserStyledElements should not leave any data-pm-user-styled attrs
+    // These diagrams carry no style/classDef directives, so markUserStyledElements
+    // must leave them untagged — tagging Mermaid's own defaults would freeze the palette.
     const userStyledCount = await page.evaluate(() => {
       return document.querySelectorAll('[data-pm-user-styled]').length;
     });

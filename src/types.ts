@@ -12,6 +12,12 @@ export interface ThemePalettes {
 
 export const VALID_THEMES: ReadonlyArray<PrettyMermaidSettings['theme']> = ['classic', 'monochrome'];
 
+/** Marks SVG elements whose colors come from a diagram-author style/classDef directive. */
+export const USER_STYLED_ATTR = 'data-pm-user-styled';
+
+/** Marks an SVG whose author-styled elements have already been detected. */
+export const USER_SCAN_ATTR = 'data-pm-user-scanned';
+
 export const DEFAULT_SETTINGS: PrettyMermaidSettings = {
 	enabled: true,
 	theme: 'classic',

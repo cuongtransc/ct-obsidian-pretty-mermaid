@@ -1,5 +1,12 @@
 import { Plugin } from 'obsidian';
-import { PrettyMermaidSettings, ColorPalette, DEFAULT_SETTINGS, VALID_THEMES } from './types';
+import {
+	PrettyMermaidSettings,
+	ColorPalette,
+	DEFAULT_SETTINGS,
+	VALID_THEMES,
+	USER_STYLED_ATTR,
+	USER_SCAN_ATTR,
+} from './types';
 import { getActivePalette, generateThemeCss } from './themes';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
@@ -108,11 +115,62 @@ export default class PrettyMermaidPlugin extends Plugin {
 			return;
 		}
 
+		this.markUserStyledElements(element);
 		element.addClass('pretty-mermaid-enhanced');
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
 		this.applyMermaidTheme();
 		this.applyMultiColorElements(element);
 		this.zoomModal.addExpandButton(element);
+	}
+
+	/**
+	 * Tag elements whose colors come from a diagram-author `style` / `classDef`
+	 * directive, so the palette pass leaves them alone.
+	 *
+	 * An author directive lands inline as `fill`/`stroke` on the shape and `color`
+	 * on the label. The plugin can repaint the shape but not the label — Mermaid
+	 * scopes the label color behind an id selector — so recoloring half the pair
+	 * leaves white label text on a pastel fill. A node counts as user-styled if
+	 * either half of the pair is.
+	 *
+	 * Presence of an inline value is NOT enough to identify one: Mermaid writes
+	 * plain inline defaults of its own (`stroke` on `g.actor-man`, `fill: none`
+	 * on `.messageLine0`). It marks author directives `!important` so they beat
+	 * its own theme stylesheet, and that priority is the discriminator. Reading
+	 * mere presence is what made an earlier attempt at this tag every diagram.
+	 */
+	private markUserStyledElements(element: HTMLElement) {
+		const svg = element.querySelector('svg');
+		if (!svg) return;
+
+		// Scan once per rendered SVG. After the palette pass has run, the plugin's
+		// own inline fills look exactly like author ones, so re-scanning on a
+		// refresh (theme switch, dark-mode toggle) would freeze every node at its
+		// current color. Marks therefore survive removePrettyMermaidStyles(); a
+		// genuine Mermaid re-render replaces the SVG and gets a fresh scan.
+		if (svg.hasAttribute(USER_SCAN_ATTR)) return;
+		svg.setAttribute(USER_SCAN_ATTR, '');
+
+		svg.querySelectorAll('[style]').forEach((el) => {
+			const style = (el as HTMLElement).style;
+			const authored = (prop: string) => style.getPropertyPriority(prop) === 'important';
+			if (authored('fill') || authored('stroke') || authored('color')) {
+				el.setAttribute(USER_STYLED_ATTR, '');
+			}
+		});
+
+		// Promote each mark to its NEAREST enclosing group only. Asking a group
+		// whether it *contains* a mark would let one styled node inside a subgraph
+		// mark the whole cluster and strip its palette background.
+		svg.querySelectorAll(`[${USER_STYLED_ATTR}]`).forEach((el) => {
+			const group = el.closest('.node, .cluster, .classGroup, .statediagram-state');
+			if (group) group.setAttribute(USER_STYLED_ATTR, '');
+		});
+	}
+
+	/** True when the element, or the node/cluster containing it, is author-styled. */
+	private isUserStyled(el: Element): boolean {
+		return el.closest(`[${USER_STYLED_ATTR}]`) !== null;
 	}
 
 	private observeUntilSvgReady(element: HTMLElement) {
@@ -153,6 +211,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 		const actorLines = svg.querySelectorAll('line.actor-line');
 		actorLines.forEach((line, index) => {
+			if (this.isUserStyled(line)) return;
 			const colorIndex = index % palette.length;
 			const [, stroke] = palette[colorIndex];
 			(line as SVGLineElement).style.setProperty('stroke', stroke, 'important');
@@ -179,6 +238,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const count = hasTopBottom ? Math.ceil(elements.length / 2) : elements.length;
 
 		elements.forEach((el, index) => {
+			if (this.isUserStyled(el)) return;
 			const itemIndex = hasTopBottom ? (index % count) : index;
 			const colorIndex = itemIndex % palette.length;
 			const [fill, stroke] = palette[colorIndex];
@@ -191,6 +251,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private colorFlowchartNodes(svg: SVGElement | Element, palette: ColorPalette) {
 		const nodes = svg.querySelectorAll('.node');
 		nodes.forEach((node, index) => {
+			if (this.isUserStyled(node)) return;
 			const colorIndex = index % palette.length;
 			const [fill, stroke] = palette[colorIndex];
 			const shapes = node.querySelectorAll('rect, circle, ellipse, polygon');
@@ -205,6 +266,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		for (let i = 0; i <= 11; i++) {
 			const tasks = svg.querySelectorAll(`.task${i}`);
 			tasks.forEach((task) => {
+				if (this.isUserStyled(task)) return;
 				const colorIndex = i % palette.length;
 				const [fill, stroke] = palette[colorIndex];
 				(task as SVGElement).style.setProperty('fill', fill, 'important');

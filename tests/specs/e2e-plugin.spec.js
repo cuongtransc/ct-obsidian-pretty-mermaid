@@ -198,9 +198,11 @@ test.describe('E2E: Actual Plugin with Obsidian Lifecycle Simulation', () => {
   });
 
   // -----------------------------------------------------------
-  // Scenario 8: No data-pm-user-styled attributes
+  // Scenario 8: Mermaid's own defaults are not mistaken for author styles.
+  // A diagram with no style/classDef directives must come out untagged, or the
+  // palette pass would skip every node and the plugin would style nothing.
   // -----------------------------------------------------------
-  test('should not add data-pm-user-styled to any elements', async ({ page }) => {
+  test('should not tag a diagram without style directives as user-styled', async ({ page }) => {
     const diagram = 'graph TD\n    A[Clean] --> B[DOM]';
 
     await page.evaluate((code) => {

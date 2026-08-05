@@ -1,4 +1,4 @@
-import { ColorPalette, PrettyMermaidSettings, ThemePalettes } from './types';
+import { ColorPalette, PrettyMermaidSettings, ThemePalettes, USER_STYLED_ATTR } from './types';
 
 export const THEME_PALETTES: Record<PrettyMermaidSettings['theme'], ThemePalettes> = {
 	classic: {
@@ -148,7 +148,9 @@ export function getMermaidThemeVariables(theme: PrettyMermaidSettings['theme']):
 export function generateThemeCss(theme: PrettyMermaidSettings['theme']): string {
 	const themeVars = getMermaidThemeVariables(theme);
 	const className = `pretty-mermaid-${theme}`;
-	const ns = '';
+	// Never repaint elements the diagram author colored themselves — see
+	// markUserStyledElements() in main.ts.
+	const ns = `:not([${USER_STYLED_ATTR}])`;
 
 	return `
 		.${className} {
