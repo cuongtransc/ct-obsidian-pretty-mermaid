@@ -31,3 +31,41 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 
 	return new XMLSerializer().serializeToString(clone);
 }
+
+/**
+ * Rasterize a standalone SVG string to a PNG Blob at the given scale factor.
+ * `scale` is the quality dial: the canvas is intrinsic size × scale.
+ *
+ * Loaded via a base64 `data:` URI rather than a `blob:` URL: Chromium taints
+ * the canvas (`toBlob` throws SecurityError) for SVG images loaded from a
+ * `blob:` URL, but not for `data:` URIs, even though both are same-origin.
+ */
+export function svgToPngBlob(svgString: string, scale: number): Promise<Blob> {
+	return new Promise((resolve, reject) => {
+		const encoded = btoa(unescape(encodeURIComponent(svgString)));
+		const url = `data:image/svg+xml;base64,${encoded}`;
+		const img = new Image();
+
+		img.onload = () => {
+			const w = (img.naturalWidth || img.width) * scale;
+			const h = (img.naturalHeight || img.height) * scale;
+			const canvas = document.createElement('canvas');
+			canvas.width = w;
+			canvas.height = h;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) {
+				reject(new Error('Canvas 2D context unavailable'));
+				return;
+			}
+			ctx.drawImage(img, 0, 0, w, h);
+			canvas.toBlob((out) => {
+				if (out) resolve(out);
+				else reject(new Error('PNG encoding failed'));
+			}, 'image/png');
+		};
+		img.onerror = () => {
+			reject(new Error('Failed to load SVG for rasterization'));
+		};
+		img.src = url;
+	});
+}
