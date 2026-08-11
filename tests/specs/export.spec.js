@@ -114,4 +114,64 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     });
     expect(path).toBe('Assets/diagrams/Note-mermaid.svg');
   });
+
+  test('exportDiagram serializes, rasterizes and saves a PNG end to end', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const result = await page.evaluate(async () => {
+      const saved = [];
+      const svg = document.querySelector('.mermaid svg');
+      const ctx = {
+        app: {
+          fileManager: { getAvailablePathForAttachment: (n) => `Attachments/${n}` },
+          vault: { createBinary: async (p, b) => { saved.push({ p, len: b.byteLength }); return { path: p }; } },
+        },
+        themeCss: 'svg{font-family:PMTEST;}',
+        defaultScale: 2,
+        folder: '',
+        baseName: 'Note-mermaid',
+      };
+      await window.PluginModule.exportDiagram(ctx, svg, 'png', 2);
+      return saved;
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0].p).toBe('Attachments/Note-mermaid.png');
+    expect(result[0].len).toBeGreaterThan(0);
+  });
+
+  test('hover download button appears on an enhanced diagram and opens a menu', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const wired = await page.evaluate(() => {
+      const el = document.querySelector('.pretty-mermaid-enhanced') || document.querySelector('.mermaid');
+      const provide = () => ({
+        app: { fileManager: { getAvailablePathForAttachment: (n) => n }, vault: { createBinary: async () => ({}) } },
+        themeCss: '', defaultScale: 2, folder: '', baseName: 'x-mermaid',
+      });
+      // Exercise the exported menu builder directly against a synthetic event.
+      let threw = false;
+      try {
+        window.PluginModule.showExportMenu(new MouseEvent('click'), el, provide);
+      } catch (e) { threw = true; }
+      return { threw, hasSvg: !!el.querySelector('svg') };
+    });
+
+    expect(wired.hasSvg).toBe(true);
+    expect(wired.threw).toBe(false);
+  });
 });

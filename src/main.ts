@@ -11,7 +11,7 @@ import { getActivePalette, generateThemeCss } from './themes';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
-export { serializeStyledSvg, svgToPngBlob, saveDiagram } from './export';
+export { serializeStyledSvg, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu } from './export';
 
 export default class PrettyMermaidPlugin extends Plugin {
 	settings: PrettyMermaidSettings;
@@ -123,6 +123,19 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.applyMermaidTheme();
 		this.applyMultiColorElements(element);
 		this.zoomModal.addExpandButton(element);
+		this.zoomModal.addExportButton(element, () => this.buildExportContext());
+	}
+
+	private buildExportContext(): import('./export').ExportContext {
+		const active = this.app.workspace.getActiveFile();
+		const base = active ? active.basename : 'diagram';
+		return {
+			app: this.app,
+			themeCss: generateThemeCss(this.settings.theme),
+			defaultScale: this.settings.exportScale,
+			folder: this.settings.exportFolder,
+			baseName: `${base}-mermaid`,
+		};
 	}
 
 	/**

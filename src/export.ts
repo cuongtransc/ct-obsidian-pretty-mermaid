@@ -1,3 +1,4 @@
+import { Notice, Menu } from 'obsidian';
 import type { App } from 'obsidian';
 
 /**
@@ -96,4 +97,56 @@ export async function saveDiagram(
 	const buffer = await toArrayBuffer(data);
 	await app.vault.createBinary(path, buffer);
 	return path;
+}
+
+export interface ExportContext {
+	app: App;
+	themeCss: string;
+	defaultScale: number;
+	folder: string;
+	baseName: string;
+}
+
+export async function exportDiagram(
+	ctx: ExportContext,
+	svg: SVGSVGElement,
+	format: 'svg' | 'png',
+	scale: number,
+): Promise<void> {
+	try {
+		const svgString = serializeStyledSvg(svg, ctx.themeCss);
+		const data: string | Blob =
+			format === 'png' ? await svgToPngBlob(svgString, scale) : svgString;
+		const path = await saveDiagram(ctx.app, data, format, ctx.baseName, ctx.folder);
+		new Notice(`Diagram exported to ${path}`);
+	} catch (err) {
+		new Notice(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+	}
+}
+
+export function showExportMenu(
+	evt: MouseEvent,
+	element: HTMLElement,
+	provide: () => ExportContext,
+): void {
+	const svg = element.querySelector('svg') as SVGSVGElement | null;
+	if (!svg) {
+		new Notice('No diagram found to export');
+		return;
+	}
+	const ctx = provide();
+	const menu = new Menu();
+
+	menu.addItem((item) =>
+		item.setTitle('Export SVG (lossless)').setIcon('image')
+			.onClick(() => exportDiagram(ctx, svg, 'svg', 1)));
+
+	for (const s of [1, 2, 3, 4]) {
+		menu.addItem((item) =>
+			item.setTitle(`Export PNG ${s}×`).setIcon('image-file')
+				.setChecked(s === ctx.defaultScale)
+				.onClick(() => exportDiagram(ctx, svg, 'png', s)));
+	}
+
+	menu.showAtMouseEvent(evt);
 }

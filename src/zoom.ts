@@ -1,4 +1,7 @@
+import { showExportMenu, type ExportContext } from './export';
+
 const EXPAND_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 1 1 1 1 6"/><polyline points="10 15 15 15 15 10"/><line x1="1" y1="1" x2="6.5" y2="6.5"/><line x1="15" y1="15" x2="9.5" y2="9.5"/></svg>`;
+const DOWNLOAD_ICON = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v9"/><polyline points="4 7 8 11 12 7"/><line x1="2" y1="14" x2="14" y2="14"/></svg>`;
 
 export class ZoomModal {
 	private overlay: HTMLElement | null = null;
@@ -9,6 +12,7 @@ export class ZoomModal {
 	private panStartX: number = 0;
 	private panStartY: number = 0;
 	private boundCloseOnEscape: ((e: KeyboardEvent) => void) | null = null;
+	private exportProvide: (() => ExportContext) | null = null;
 
 	addExpandButton(element: HTMLElement) {
 		element.addClass('pretty-mermaid-zoomable');
@@ -25,6 +29,23 @@ export class ZoomModal {
 
 		element.style.position = 'relative';
 		element.appendChild(expandBtn);
+	}
+
+	addExportButton(element: HTMLElement, provide: () => ExportContext) {
+		this.exportProvide = provide;
+
+		const dlBtn = document.createElement('button');
+		dlBtn.addClass('pretty-mermaid-download-btn');
+		dlBtn.setAttribute('aria-label', 'Export diagram');
+		dlBtn.innerHTML = DOWNLOAD_ICON;
+		dlBtn.addEventListener('click', (e: MouseEvent) => {
+			e.stopPropagation();
+			e.preventDefault();
+			showExportMenu(e, element, provide);
+		});
+
+		element.style.position = 'relative';
+		element.appendChild(dlBtn);
 	}
 
 	open(element: HTMLElement) {
@@ -66,6 +87,19 @@ export class ZoomModal {
 		overlay.appendChild(container);
 		overlay.appendChild(closeBtn);
 		overlay.appendChild(controls);
+
+		if (this.exportProvide) {
+			const provide = this.exportProvide;
+			const exportBtn = document.createElement('button');
+			exportBtn.addClass('pretty-mermaid-zoom-export');
+			exportBtn.setAttribute('aria-label', 'Export diagram');
+			exportBtn.innerHTML = DOWNLOAD_ICON;
+			exportBtn.addEventListener('click', (e: MouseEvent) => {
+				e.stopPropagation();
+				showExportMenu(e, element, provide);
+			});
+			overlay.appendChild(exportBtn);
+		}
 
 		overlay.addEventListener('click', (e) => {
 			if (e.target === overlay) {

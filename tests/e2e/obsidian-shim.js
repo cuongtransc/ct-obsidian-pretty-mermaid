@@ -56,3 +56,15 @@ export class Setting {
     return this;
   }
 }
+
+export class Notice {
+  constructor(message) { this.message = message; }
+}
+
+export class Menu {
+  constructor() { this.items = []; }
+  addItem(cb) { const item = { setTitle: () => item, setIcon: () => item, setChecked: () => item, onClick: (fn) => { item._fn = fn; return item; } }; cb(item); this.items.push(item); return this; }
+  addSeparator() { return this; }
+  showAtMouseEvent() { return this; }
+  showAtPosition() { return this; }
+}
