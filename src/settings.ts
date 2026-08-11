@@ -37,5 +37,32 @@ export class PrettyMermaidSettingTab extends PluginSettingTab {
 					this.plugin.settings.theme = value as 'classic' | 'monochrome';
 					await this.plugin.saveSettings();
 				}));
+
+		containerEl.createEl('h3', { text: 'Export' });
+
+		new Setting(containerEl)
+			.setName('Default PNG scale')
+			.setDesc('Pixel-density multiplier for PNG export. Higher = sharper and larger.')
+			.addDropdown(dropdown => dropdown
+				.addOption('1', '1× (screen)')
+				.addOption('2', '2× (default)')
+				.addOption('3', '3× (print)')
+				.addOption('4', '4× (max)')
+				.setValue(String(this.plugin.settings.exportScale))
+				.onChange(async (value) => {
+					this.plugin.settings.exportScale = Number(value);
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
+			.setName('Export folder')
+			.setDesc('Vault folder for exported images. Leave blank to use Obsidian\'s attachment folder.')
+			.addText(text => text
+				.setPlaceholder('e.g. Assets/diagrams')
+				.setValue(this.plugin.settings.exportFolder)
+				.onChange(async (value) => {
+					this.plugin.settings.exportFolder = value.trim();
+					await this.plugin.saveSettings();
+				}));
 	}
 }

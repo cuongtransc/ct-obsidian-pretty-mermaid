@@ -1,6 +1,10 @@
 export interface PrettyMermaidSettings {
 	enabled: boolean;
 	theme: 'classic' | 'monochrome';
+	/** Default PNG export scale factor (pixel density multiplier). */
+	exportScale: number;
+	/** Vault folder for exports; '' uses Obsidian's attachment folder. */
+	exportFolder: string;
 }
 
 export type ColorPalette = Array<[string, string]>;
@@ -21,4 +25,6 @@ export const USER_SCAN_ATTR = 'data-pm-user-scanned';
 export const DEFAULT_SETTINGS: PrettyMermaidSettings = {
 	enabled: true,
 	theme: 'classic',
+	exportScale: 2,
+	exportFolder: '',
 };
