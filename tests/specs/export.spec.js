@@ -202,7 +202,112 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(path).toBe('Assets/x/Note-mermaid-1.svg');
   });
 
-  test('exportDiagram serializes, rasterizes and saves a PNG end to end', async ({ page }) => {
+  test('resolveSaveStrategy resolves the correct strategy for every branch', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+
+    const results = await page.evaluate(() => {
+      const r = window.PluginModule.resolveSaveStrategy;
+      return [
+        r({ isDesktop: false, mode: 'default', canDialog: true }),
+        r({ isDesktop: false, mode: 'saveAs', canDialog: true }),
+        r({ isDesktop: true, mode: 'default', canDialog: true }),
+        r({ isDesktop: true, mode: 'saveAs', canDialog: true }),
+        r({ isDesktop: true, mode: 'saveAs', canDialog: false }),
+      ];
+    });
+
+    expect(results).toEqual(['vault', 'vault', 'os', 'dialog', 'os']);
+  });
+
+  test('saveToOsFolder writes bytes to the default Downloads path (stubbed fs)', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+
+    const result = await page.evaluate(async () => {
+      const captured = [];
+      const mkdirCalls = [];
+      const fakes = {
+        os: { homedir: () => '/home/u' },
+        path: { join: (...a) => a.join('/') },
+        fs: {
+          mkdirSync: (dir, opts) => { mkdirCalls.push({ dir, opts }); },
+          existsSync: () => false,
+          writeFileSync: (f, b) => { captured.push({ f, len: b.length }); },
+        },
+      };
+      const prevRequire = window.require;
+      window.require = (m) => fakes[m];
+      try {
+        const path = await window.PluginModule.saveToOsFolder('<svg/>', 'svg', 'Note-mermaid', '');
+        return { path, captured, mkdirCalls };
+      } finally {
+        window.require = prevRequire;
+      }
+    });
+
+    expect(result.path).toBe('/home/u/Downloads/Note-mermaid.svg');
+    expect(result.captured).toHaveLength(1);
+    expect(result.captured[0].len).toBeGreaterThan(0);
+  });
+
+  test('saveToOsFolder dedups on collision', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+
+    const result = await page.evaluate(async () => {
+      const fakes = {
+        os: { homedir: () => '/home/u' },
+        path: { join: (...a) => a.join('/') },
+        fs: {
+          mkdirSync: () => {},
+          existsSync: (f) => f === '/home/u/Downloads/Note-mermaid.svg',
+          writeFileSync: () => {},
+        },
+      };
+      const prevRequire = window.require;
+      window.require = (m) => fakes[m];
+      try {
+        return await window.PluginModule.saveToOsFolder('<svg/>', 'svg', 'Note-mermaid', '');
+      } finally {
+        window.require = prevRequire;
+      }
+    });
+
+    expect(result).toBe('/home/u/Downloads/Note-mermaid-1.svg');
+  });
+
+  test('saveToOsFolder expands ~', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+
+    const result = await page.evaluate(async () => {
+      const fakes = {
+        os: { homedir: () => '/home/u' },
+        path: { join: (...a) => a.join('/') },
+        fs: {
+          mkdirSync: () => {},
+          existsSync: () => false,
+          writeFileSync: () => {},
+        },
+      };
+      const prevRequire = window.require;
+      window.require = (m) => fakes[m];
+      try {
+        return await window.PluginModule.saveToOsFolder('<svg/>', 'svg', 'Note-mermaid', '~/Diagrams');
+      } finally {
+        window.require = prevRequire;
+      }
+    });
+
+    expect(result.startsWith('/home/u/Diagrams/')).toBe(true);
+  });
+
+  test('exportDiagram end-to-end on desktop routes to os (stubbed fs)', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
@@ -213,24 +318,39 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     await page.waitForTimeout(1000);
 
     const result = await page.evaluate(async () => {
-      const saved = [];
+      const captured = [];
+      const fakes = {
+        os: { homedir: () => '/home/u' },
+        path: { join: (...a) => a.join('/') },
+        fs: {
+          mkdirSync: () => {},
+          existsSync: () => false,
+          writeFileSync: (f, b) => { captured.push({ f, len: b.length }); },
+        },
+      };
       const svg = document.querySelector('.mermaid svg');
       const ctx = {
         app: {
           fileManager: { getAvailablePathForAttachment: (n) => `Attachments/${n}` },
-          vault: { createBinary: async (p, b) => { saved.push({ p, len: b.byteLength }); return { path: p }; } },
+          vault: { createBinary: async () => { throw new Error('vault should not be used on desktop default mode'); } },
         },
         themeCss: 'svg{font-family:PMTEST;}',
         defaultScale: 2,
         folder: '',
         baseName: 'Note-mermaid',
       };
-      await window.PluginModule.exportDiagram(ctx, svg, 'png', 2);
-      return saved;
+      const prevRequire = window.require;
+      window.require = (m) => fakes[m];
+      try {
+        await window.PluginModule.exportDiagram(ctx, svg, 'png', 2, 'default');
+      } finally {
+        window.require = prevRequire;
+      }
+      return captured;
     });
 
     expect(result).toHaveLength(1);
-    expect(result[0].p).toBe('Attachments/Note-mermaid.png');
+    expect(result[0].f).toMatch(/\/Downloads\/Note-mermaid\.png$/);
     expect(result[0].len).toBeGreaterThan(0);
   });
 

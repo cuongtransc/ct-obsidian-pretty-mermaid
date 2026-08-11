@@ -1,4 +1,4 @@
-import { Notice, Menu } from 'obsidian';
+import { Notice, Menu, Platform } from 'obsidian';
 import type { App } from 'obsidian';
 
 /**
@@ -29,7 +29,6 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 	// text matches what the user sees on-screen (CSS variables don't survive standalone).
 	const sample = svg.querySelector('text, tspan, .nodeLabel, .edgeLabel, .label, foreignObject') ?? svg;
 	const fontFamily = getComputedStyle(sample).fontFamily;
-	const rootColor = getComputedStyle(svg).color;
 
 	// Embed theme CSS so fonts/background render outside Obsidian.
 	const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -101,6 +100,69 @@ async function toArrayBuffer(data: string | Blob): Promise<ArrayBuffer> {
 }
 
 /**
+ * Pick the save strategy for an export: mobile always falls back to the vault;
+ * desktop uses the native Save-as dialog when requested and available, otherwise
+ * writes silently to the configured (or default) OS folder.
+ */
+export function resolveSaveStrategy(opts: {
+	isDesktop: boolean;
+	mode: 'default' | 'saveAs';
+	canDialog: boolean;
+}): 'dialog' | 'os' | 'vault' {
+	if (!opts.isDesktop) return 'vault';
+	if (opts.mode === 'saveAs' && opts.canDialog) return 'dialog';
+	return 'os';
+}
+
+function expandTilde(p: string): string {
+	if (!p.startsWith('~')) return p;
+	const req = (window as any).require;
+	if (typeof req !== 'function') return p;
+	const os = req('os');
+	return os.homedir() + p.slice(1);
+}
+
+/**
+ * Silently write exported bytes to a real OS folder (desktop only). Blank
+ * `folder` falls back to `~/Downloads`; filenames are deduped like `saveDiagram`.
+ */
+export async function saveToOsFolder(
+	data: string | Blob,
+	ext: 'svg' | 'png',
+	baseName: string,
+	folder: string,
+): Promise<string> {
+	const req = (window as any).require;
+	const fs = req('fs');
+	const path = req('path');
+	const os = req('os');
+	const dir = expandTilde(folder && folder.trim() ? folder.trim() : path.join(os.homedir(), 'Downloads'));
+	fs.mkdirSync(dir, { recursive: true });
+	let file = path.join(dir, `${baseName}.${ext}`);
+	let i = 1;
+	while (fs.existsSync(file)) {
+		file = path.join(dir, `${baseName}-${i}.${ext}`);
+		i++;
+	}
+	const bytes = new Uint8Array(await toArrayBuffer(data));
+	fs.writeFileSync(file, bytes);
+	return file;
+}
+
+/** Open the native "Save as…" dialog (File System Access API, desktop only). */
+async function saveViaDialog(data: string | Blob, ext: 'svg' | 'png', baseName: string): Promise<string> {
+	const mime = ext === 'png' ? 'image/png' : 'image/svg+xml';
+	const handle = await (window as any).showSaveFilePicker({
+		suggestedName: `${baseName}.${ext}`,
+		types: [{ description: `${ext.toUpperCase()} image`, accept: { [mime]: [`.${ext}`] } }],
+	});
+	const writable = await handle.createWritable();
+	await writable.write(data);
+	await writable.close();
+	return handle.name;
+}
+
+/**
  * Write exported bytes into the vault and return the saved path.
  * Blank `folder` uses Obsidian's attachment folder (auto-deduped); otherwise
  * writes to `${folder}/${baseName}.${ext}`.
@@ -158,14 +220,27 @@ export async function exportDiagram(
 	svg: SVGSVGElement,
 	format: 'svg' | 'png',
 	scale: number,
+	mode: 'default' | 'saveAs' = 'default',
 ): Promise<void> {
 	try {
 		const svgString = serializeStyledSvg(svg, ctx.themeCss);
-		const data: string | Blob =
-			format === 'png' ? await svgToPngBlob(svgString, scale) : svgString;
-		const path = await saveDiagram(ctx.app, data, format, ctx.baseName, ctx.folder);
-		new Notice(`Diagram exported to ${path}`);
+		const data: string | Blob = format === 'png' ? await svgToPngBlob(svgString, scale) : svgString;
+		const strategy = resolveSaveStrategy({
+			isDesktop: Platform.isDesktopApp,
+			mode,
+			canDialog: typeof (window as any).showSaveFilePicker === 'function',
+		});
+		let where: string;
+		if (strategy === 'dialog') {
+			where = await saveViaDialog(data, format, ctx.baseName);
+		} else if (strategy === 'os') {
+			where = await saveToOsFolder(data, format, ctx.baseName, ctx.folder);
+		} else {
+			where = await saveDiagram(ctx.app, data, format, ctx.baseName, ''); // vault: attachment folder (ctx.folder is an OS path, not a vault path)
+		}
+		new Notice(`Diagram exported to ${where}`);
 	} catch (err) {
+		if (err instanceof Error && err.name === 'AbortError') return; // user cancelled the Save-as dialog
 		new Notice(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
 	}
 }
@@ -185,14 +260,24 @@ export function showExportMenu(
 
 	menu.addItem((item) =>
 		item.setTitle('Export SVG (lossless)').setIcon('image')
-			.onClick(() => exportDiagram(ctx, svg, 'svg', 1)));
+			.onClick(() => exportDiagram(ctx, svg, 'svg', 1, 'default')));
 
 	for (const s of [1, 2, 3, 4]) {
 		menu.addItem((item) =>
 			item.setTitle(`Export PNG ${s}×`).setIcon('image-file')
 				.setChecked(s === ctx.defaultScale)
-				.onClick(() => exportDiagram(ctx, svg, 'png', s)));
+				.onClick(() => exportDiagram(ctx, svg, 'png', s, 'default')));
 	}
+
+	menu.addSeparator();
+
+	menu.addItem((item) =>
+		item.setTitle('Save SVG as…').setIcon('save')
+			.onClick(() => exportDiagram(ctx, svg, 'svg', 1, 'saveAs')));
+
+	menu.addItem((item) =>
+		item.setTitle('Save PNG as…').setIcon('save')
+			.onClick(() => exportDiagram(ctx, svg, 'png', ctx.defaultScale, 'saveAs')));
 
 	menu.showAtMouseEvent(evt);
 }

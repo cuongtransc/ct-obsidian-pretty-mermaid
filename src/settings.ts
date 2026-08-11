@@ -55,10 +55,10 @@ export class PrettyMermaidSettingTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
-			.setName('Export folder')
-			.setDesc('Vault folder for exported images. Leave blank to use Obsidian\'s attachment folder.')
+			.setName('Default export folder')
+			.setDesc('Desktop: absolute folder path for exported images (~ allowed); leave blank to use your Downloads folder. On mobile, exports save to the vault attachment folder.')
 			.addText(text => text
-				.setPlaceholder('e.g. Assets/diagrams')
+				.setPlaceholder('~/Downloads')
 				.setValue(this.plugin.settings.exportFolder)
 				.onChange(async (value) => {
 					this.plugin.settings.exportFolder = value.trim();
