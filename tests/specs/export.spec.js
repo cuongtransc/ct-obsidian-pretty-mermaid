@@ -174,4 +174,34 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(wired.hasSvg).toBe(true);
     expect(wired.threw).toBe(false);
   });
+
+  test('hover expand/download buttons do not accumulate across refresh (active-leaf-change)', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    // Trigger the same refresh cycle Obsidian fires on note switch / theme change:
+    // active-leaf-change -> (200ms) refreshAllMermaidDiagrams -> strips
+    // pretty-mermaid-enhanced -> re-runs enhanceMermaidDiagram on every .mermaid.
+    await page.evaluate(() => window.__triggerLeafChange());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__triggerLeafChange());
+    await page.waitForTimeout(500);
+
+    const counts = await page.evaluate(() => {
+      const el = document.querySelector('.mermaid');
+      return {
+        expand: el.querySelectorAll('.pretty-mermaid-expand-btn').length,
+        download: el.querySelectorAll('.pretty-mermaid-download-btn').length,
+      };
+    });
+
+    expect(counts.expand).toBe(1);
+    expect(counts.download).toBe(1);
+  });
 });

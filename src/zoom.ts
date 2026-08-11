@@ -17,6 +17,8 @@ export class ZoomModal {
 	addExpandButton(element: HTMLElement) {
 		element.addClass('pretty-mermaid-zoomable');
 
+		if (element.querySelector('.pretty-mermaid-expand-btn')) return;
+
 		const expandBtn = document.createElement('button');
 		expandBtn.addClass('pretty-mermaid-expand-btn');
 		expandBtn.setAttribute('aria-label', 'Expand diagram');
@@ -33,6 +35,8 @@ export class ZoomModal {
 
 	addExportButton(element: HTMLElement, provide: () => ExportContext) {
 		this.exportProvide = provide;
+
+		if (element.querySelector('.pretty-mermaid-download-btn')) return;
 
 		const dlBtn = document.createElement('button');
 		dlBtn.addClass('pretty-mermaid-download-btn');
