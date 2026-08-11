@@ -30,7 +30,12 @@ run = "node scripts/esbuild.config.mjs"
 alias = "b"
 description = "Production build"
 depends = ["lint"]
-sources = ["src/**/*.ts", "src/styles.css", "tsconfig.json", "scripts/esbuild.config.mjs"]
+sources = [
+    "src/**/*.ts",
+    "src/styles.css",
+    "tsconfig.json",
+    "scripts/esbuild.config.mjs",
+]
 outputs = ["dist/main.js"]
 run = "node scripts/esbuild.config.mjs production"
 
@@ -63,9 +68,19 @@ description = "Bump manifest and versions files"
 run = "node scripts/version-bump.mjs && git add manifest.json versions.json"
 
 [tasks.deploy]
-description = "Deploy build to local Obsidian vaults"
+description = "Copy the built plugin (main.js, manifest.json, styles.css from dist/) into local Obsidian plugin folders. Runs build first; idempotent (overwrites), and fails loud if a target folder is missing."
 depends = ["build"]
 run = """
-cp dist/* ~/Vaults/vault-1/.obsidian/plugins/ct-pretty-mermaid
-cp dist/* ~/Vaults/vault-2/.obsidian/plugins/ct-pretty-mermaid
+set -eu
+plugin=".obsidian/plugins/ct-pretty-mermaid"
+for vault in \
+  "$HOME/Vaults/vault-1" \
+  "$HOME/Vaults/vault-2" \
+  "$HOME/Vaults/vault-7"; do
+  [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
+  dir="$vault/$plugin"
+  mkdir -p "$dir"
+  cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
+  echo "deployed -> $dir"
+done
 """
