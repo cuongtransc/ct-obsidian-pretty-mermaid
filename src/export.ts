@@ -48,13 +48,15 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 	// their weight from theme CSS (not inline), so without copying it here the exported
 	// text would flatten to normal weight. Covers SVG <text>/<tspan> (used by sequence,
 	// class, etc.) and the HTML labels inside <foreignObject> (flowchart node/edge labels).
+	// Only inline non-default weight/style, so the serialized output isn't bloated with
+	// a redundant `font-weight:400; font-style:normal` on every normal-weight text node.
 	const liveText = svg.querySelectorAll('text, tspan');
 	const cloneText = clone.querySelectorAll('text, tspan');
 	for (let i = 0; i < liveText.length && i < cloneText.length; i++) {
 		const el = cloneText[i] as SVGElement;
 		const cs = getComputedStyle(liveText[i]);
-		if (!el.style.fontWeight) el.style.setProperty('font-weight', cs.fontWeight);
-		if (!el.style.fontStyle) el.style.setProperty('font-style', cs.fontStyle);
+		if (!el.style.fontWeight && cs.fontWeight !== '400') el.style.setProperty('font-weight', cs.fontWeight);
+		if (!el.style.fontStyle && cs.fontStyle !== 'normal') el.style.setProperty('font-style', cs.fontStyle);
 	}
 
 	// HTML labels inside <foreignObject>: also inline color, since it comes from a CSS
@@ -65,8 +67,8 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 		const el = cloneHtml[i] as HTMLElement;
 		const cs = getComputedStyle(liveHtml[i]);
 		if (!el.style.color) el.style.color = cs.color;
-		if (!el.style.fontWeight) el.style.fontWeight = cs.fontWeight;
-		if (!el.style.fontStyle) el.style.fontStyle = cs.fontStyle;
+		if (!el.style.fontWeight && cs.fontWeight !== '400') el.style.fontWeight = cs.fontWeight;
+		if (!el.style.fontStyle && cs.fontStyle !== 'normal') el.style.fontStyle = cs.fontStyle;
 	}
 
 	return new XMLSerializer().serializeToString(clone);

@@ -155,6 +155,11 @@ export default class PrettyMermaidPlugin extends Plugin {
 			const content = inner.scrollWidth;
 			if (current <= 0 || content <= current) return;
 
+			// Grow the foreignObject only, not the enclosing node rect. Mermaid's rect
+			// padding absorbs the small font-substitution overflow in practice; in the
+			// rare case the overflow exceeds that padding the text overhangs the fill by
+			// a few px — still far better than mid-word clipping, and resizing the rect
+			// risks colliding with neighbours in the already-fixed layout.
 			const newWidth = content + 4;
 			const delta = newWidth - current;
 			const x = foreignObject.x.baseVal.value;
