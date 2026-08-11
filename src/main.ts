@@ -87,6 +87,12 @@ export default class PrettyMermaidPlugin extends Plugin {
 			if (typeof data.theme === 'string' && VALID_THEMES.includes(data.theme as PrettyMermaidSettings['theme'])) {
 				this.settings.theme = data.theme as PrettyMermaidSettings['theme'];
 			}
+			if (typeof data.exportScale === 'number' && [1, 2, 3, 4].includes(data.exportScale)) {
+				this.settings.exportScale = data.exportScale;
+			}
+			if (typeof data.exportFolder === 'string') {
+				this.settings.exportFolder = data.exportFolder;
+			}
 		}
 	}
 

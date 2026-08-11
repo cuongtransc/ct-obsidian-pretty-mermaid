@@ -108,11 +108,71 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     const path = await page.evaluate(async () => {
       const fakeApp = {
         fileManager: { getAvailablePathForAttachment: () => { throw new Error('should not be called'); } },
-        vault: { createBinary: async (p) => ({ path: p }) },
+        vault: {
+          getAbstractFileByPath: () => null,
+          createFolder: async () => {},
+          createBinary: async (p) => ({ path: p }),
+        },
       };
       return window.PluginModule.saveDiagram(fakeApp, '<svg/>', 'svg', 'Note-mermaid', 'Assets/diagrams');
     });
     expect(path).toBe('Assets/diagrams/Note-mermaid.svg');
+  });
+
+  test('saveDiagram creates a missing explicit export folder before writing', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+
+    const result = await page.evaluate(async () => {
+      const createFolderCalls = [];
+      const fakeApp = {
+        fileManager: { getAvailablePathForAttachment: () => { throw new Error('should not be called'); } },
+        vault: {
+          getAbstractFileByPath: () => null,
+          createFolder: async (dir) => { createFolderCalls.push(dir); },
+          createBinary: async (p) => ({ path: p }),
+        },
+      };
+      const path = await window.PluginModule.saveDiagram(
+        fakeApp, '<svg/>', 'svg', 'Note-mermaid', 'Assets/new-folder'
+      );
+      return { path, createFolderCalls };
+    });
+
+    expect(result.createFolderCalls).toEqual(['Assets/new-folder']);
+    expect(result.path).toBe('Assets/new-folder/Note-mermaid.svg');
+  });
+
+  test('saveDiagram dedupes the filename when the explicit-folder path is already taken', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+
+    const path = await page.evaluate(async () => {
+      const fakeApp = {
+        fileManager: { getAvailablePathForAttachment: () => { throw new Error('should not be called'); } },
+        vault: {
+          getAbstractFileByPath: (p) => {
+            if (p === 'Assets/x') return { path: p }; // folder already exists
+            if (p === 'Assets/x/Note-mermaid.svg') return { path: p }; // taken
+            return null; // -1 suffix is free
+          },
+          createFolder: async () => { throw new Error('should not be called'); },
+          createBinary: async (p) => ({ path: p }),
+        },
+      };
+      return window.PluginModule.saveDiagram(fakeApp, '<svg/>', 'svg', 'Note-mermaid', 'Assets/x');
+    });
+    expect(path).toBe('Assets/x/Note-mermaid-1.svg');
   });
 
   test('exportDiagram serializes, rasterizes and saves a PNG end to end', async ({ page }) => {

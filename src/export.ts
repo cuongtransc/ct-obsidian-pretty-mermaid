@@ -91,10 +91,34 @@ export async function saveDiagram(
 	folder: string,
 ): Promise<string> {
 	const fileName = `${baseName}.${ext}`;
-	const path = folder
-		? `${folder.replace(/\/+$/, '')}/${fileName}`
-		: await app.fileManager.getAvailablePathForAttachment(fileName);
 	const buffer = await toArrayBuffer(data);
+
+	if (!folder) {
+		const path = await app.fileManager.getAvailablePathForAttachment(fileName);
+		await app.vault.createBinary(path, buffer);
+		return path;
+	}
+
+	const dir = folder.replace(/\/+$/, '');
+	if (!app.vault.getAbstractFileByPath(dir)) {
+		try {
+			await app.vault.createFolder(dir);
+		} catch (err) {
+			// Folder may have been created concurrently; ignore "already exists" errors.
+			const message = err instanceof Error ? err.message : String(err);
+			if (!/already exists/i.test(message)) {
+				throw err;
+			}
+		}
+	}
+
+	let path = `${dir}/${fileName}`;
+	let suffix = 1;
+	while (app.vault.getAbstractFileByPath(path)) {
+		path = `${dir}/${baseName}-${suffix}.${ext}`;
+		suffix += 1;
+	}
+
 	await app.vault.createBinary(path, buffer);
 	return path;
 }
