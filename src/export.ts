@@ -25,12 +25,34 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 	clone.setAttribute('width', String(width));
 	clone.setAttribute('height', String(height));
 
+	// Resolve the current computed font-family from the live diagram so exported
+	// text matches what the user sees on-screen (CSS variables don't survive standalone).
+	const sample = svg.querySelector('text, tspan, .nodeLabel, .edgeLabel, .label, foreignObject') ?? svg;
+	const fontFamily = getComputedStyle(sample).fontFamily;
+	const rootColor = getComputedStyle(svg).color;
+
 	// Embed theme CSS so fonts/background render outside Obsidian.
 	const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
 	const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-	style.textContent = themeCss;
+	let styleText = themeCss;
+	if (fontFamily) {
+		const esc = fontFamily.replace(/[\n\r]/g, ' ');
+		const fontRule = `text,tspan,.nodeLabel,.edgeLabel,.label,foreignObject div,foreignObject span,foreignObject p{font-family:${esc} !important;}`;
+		styleText = themeCss + '\n' + fontRule;
+		clone.style.setProperty('font-family', fontFamily);
+	}
+	style.textContent = styleText;
 	defs.appendChild(style);
 	clone.insertBefore(defs, clone.firstChild);
+
+	// Inline color on HTML labels inside <foreignObject> (flowchart node labels),
+	// since their color also comes from a CSS variable that won't survive standalone.
+	const liveHtml = svg.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
+	const cloneHtml = clone.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
+	for (let i = 0; i < liveHtml.length && i < cloneHtml.length; i++) {
+		const el = cloneHtml[i] as HTMLElement;
+		if (!el.style.color) el.style.color = getComputedStyle(liveHtml[i]).color;
+	}
 
 	return new XMLSerializer().serializeToString(clone);
 }

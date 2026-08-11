@@ -37,6 +37,33 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(result).toMatch(/height="\d/);
   });
 
+  test('serialized SVG embeds a concrete resolved font-family (no unresolved CSS var)', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const result = await page.evaluate(() => {
+      const svg = document.querySelector('.mermaid svg');
+      const live = getComputedStyle(svg).fontFamily;
+      const out = window.PluginModule.serializeStyledSvg(svg, 'svg{}');
+      return { live, out };
+    });
+
+    expect(result.out).toContain('font-family:');
+    const fontRuleMatch = result.out.match(/text,tspan,\.nodeLabel[^}]*\{font-family:([^!}]*)!important;\}/);
+    expect(fontRuleMatch).toBeTruthy();
+    expect(fontRuleMatch[1]).not.toContain('var(');
+
+    const firstToken = result.live.split(',')[0].replace(/["']/g, '').trim();
+    expect(firstToken.length).toBeGreaterThan(0);
+    expect(result.out).toContain(firstToken);
+  });
+
   test('rasterizes to a PNG whose pixel size equals intrinsic × scale', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');
