@@ -64,6 +64,35 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(result.out).toContain(firstToken);
   });
 
+  test('serialized SVG preserves computed font-weight (bold is not lost)', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const result = await page.evaluate(() => {
+      // Simulate a theme/CSS-driven bold weight (computed, NOT inline) on label text,
+      // exactly the case that was being lost on export.
+      const probe = document.createElement('style');
+      probe.textContent = '.mermaid svg text, .mermaid svg tspan, .mermaid foreignObject div, .mermaid foreignObject span, .mermaid foreignObject p { font-weight: 700; }';
+      document.head.appendChild(probe);
+      const svg = document.querySelector('.mermaid svg');
+      const textNodeCount = svg.querySelectorAll('text, tspan, foreignObject div, foreignObject span, foreignObject p').length;
+      const out = window.PluginModule.serializeStyledSvg(svg, 'svg{}');
+      probe.remove();
+      return { out, textNodeCount };
+    });
+
+    // Guard against a vacuous pass: the diagram must actually have label nodes.
+    expect(result.textNodeCount).toBeGreaterThan(0);
+    // The exported SVG must carry the bold weight inline on its label nodes.
+    expect(result.out).toMatch(/font-weight:\s*700/);
+  });
+
   test('rasterizes to a PNG whose pixel size equals intrinsic × scale', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');

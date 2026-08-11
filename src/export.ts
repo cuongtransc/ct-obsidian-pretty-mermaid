@@ -44,13 +44,29 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 	defs.appendChild(style);
 	clone.insertBefore(defs, clone.firstChild);
 
-	// Inline color on HTML labels inside <foreignObject> (flowchart node labels),
-	// since their color also comes from a CSS variable that won't survive standalone.
+	// Inline per-element font weight/style from the live diagram. Bold/italic labels get
+	// their weight from theme CSS (not inline), so without copying it here the exported
+	// text would flatten to normal weight. Covers SVG <text>/<tspan> (used by sequence,
+	// class, etc.) and the HTML labels inside <foreignObject> (flowchart node/edge labels).
+	const liveText = svg.querySelectorAll('text, tspan');
+	const cloneText = clone.querySelectorAll('text, tspan');
+	for (let i = 0; i < liveText.length && i < cloneText.length; i++) {
+		const el = cloneText[i] as SVGElement;
+		const cs = getComputedStyle(liveText[i]);
+		if (!el.style.fontWeight) el.style.setProperty('font-weight', cs.fontWeight);
+		if (!el.style.fontStyle) el.style.setProperty('font-style', cs.fontStyle);
+	}
+
+	// HTML labels inside <foreignObject>: also inline color, since it comes from a CSS
+	// variable that won't survive standalone.
 	const liveHtml = svg.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
 	const cloneHtml = clone.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
 	for (let i = 0; i < liveHtml.length && i < cloneHtml.length; i++) {
 		const el = cloneHtml[i] as HTMLElement;
-		if (!el.style.color) el.style.color = getComputedStyle(liveHtml[i]).color;
+		const cs = getComputedStyle(liveHtml[i]);
+		if (!el.style.color) el.style.color = cs.color;
+		if (!el.style.fontWeight) el.style.fontWeight = cs.fontWeight;
+		if (!el.style.fontStyle) el.style.fontStyle = cs.fontStyle;
 	}
 
 	return new XMLSerializer().serializeToString(clone);
