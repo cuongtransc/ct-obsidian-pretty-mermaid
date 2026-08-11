@@ -1,3 +1,5 @@
+import type { App } from 'obsidian';
+
 /**
  * Serialize a rendered Mermaid SVG into a standalone, self-contained SVG string.
  *
@@ -68,4 +70,30 @@ export function svgToPngBlob(svgString: string, scale: number): Promise<Blob> {
 		};
 		img.src = url;
 	});
+}
+
+async function toArrayBuffer(data: string | Blob): Promise<ArrayBuffer> {
+	if (typeof data === 'string') return new TextEncoder().encode(data).buffer;
+	return data.arrayBuffer();
+}
+
+/**
+ * Write exported bytes into the vault and return the saved path.
+ * Blank `folder` uses Obsidian's attachment folder (auto-deduped); otherwise
+ * writes to `${folder}/${baseName}.${ext}`.
+ */
+export async function saveDiagram(
+	app: App,
+	data: string | Blob,
+	ext: 'svg' | 'png',
+	baseName: string,
+	folder: string,
+): Promise<string> {
+	const fileName = `${baseName}.${ext}`;
+	const path = folder
+		? `${folder.replace(/\/+$/, '')}/${fileName}`
+		: await app.fileManager.getAvailablePathForAttachment(fileName);
+	const buffer = await toArrayBuffer(data);
+	await app.vault.createBinary(path, buffer);
+	return path;
 }

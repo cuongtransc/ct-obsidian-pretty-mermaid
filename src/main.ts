@@ -11,7 +11,7 @@ import { getActivePalette, generateThemeCss } from './themes';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
-export { serializeStyledSvg, svgToPngBlob } from './export';
+export { serializeStyledSvg, svgToPngBlob, saveDiagram } from './export';
 
 export default class PrettyMermaidPlugin extends Plugin {
 	settings: PrettyMermaidSettings;

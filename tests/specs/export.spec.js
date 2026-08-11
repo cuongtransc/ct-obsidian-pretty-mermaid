@@ -62,4 +62,56 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(dims.bw).toBe(dims.ew);
     expect(dims.bh).toBe(dims.eh);
   });
+
+  test('saveDiagram writes bytes to a deduped attachment path', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+
+    const saved = await page.evaluate(async () => {
+      const calls = [];
+      const fakeApp = {
+        fileManager: {
+          getAvailablePathForAttachment: (name) => `Attachments/${name}`,
+        },
+        vault: {
+          createBinary: async (path, bytes) => {
+            calls.push({ path, byteLength: bytes.byteLength });
+            return { path };
+          },
+        },
+      };
+      const path = await window.PluginModule.saveDiagram(
+        fakeApp, '<svg/>', 'svg', 'Note-mermaid', ''
+      );
+      return { path, calls };
+    });
+
+    expect(saved.path).toBe('Attachments/Note-mermaid.svg');
+    expect(saved.calls).toHaveLength(1);
+    expect(saved.calls[0].byteLength).toBeGreaterThan(0);
+  });
+
+  test('saveDiagram honors an explicit export folder', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+
+    const path = await page.evaluate(async () => {
+      const fakeApp = {
+        fileManager: { getAvailablePathForAttachment: () => { throw new Error('should not be called'); } },
+        vault: { createBinary: async (p) => ({ path: p }) },
+      };
+      return window.PluginModule.saveDiagram(fakeApp, '<svg/>', 'svg', 'Note-mermaid', 'Assets/diagrams');
+    });
+    expect(path).toBe('Assets/diagrams/Note-mermaid.svg');
+  });
 });
