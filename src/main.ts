@@ -128,8 +128,39 @@ export default class PrettyMermaidPlugin extends Plugin {
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
 		this.applyMermaidTheme();
 		this.applyMultiColorElements(element);
+		this.fixLabelClipping(element);
 		this.zoomModal.addExpandButton(element);
 		this.zoomModal.addExportButton(element, () => this.buildExportContext());
+	}
+
+	/**
+	 * Mermaid sizes each label's <foreignObject> to fit its text measured in
+	 * Mermaid's own font at normal weight. The plugin then restyles that text with a
+	 * wider font (and bold titles), so it renders past the fixed foreignObject width
+	 * and gets clipped — a foreignObject clips its content regardless of CSS
+	 * `overflow`, so the container itself must grow. Widen each foreignObject to fit
+	 * its rendered content and shift it left by half the delta to keep it centered.
+	 * Only ever grows, so re-running on refresh is idempotent.
+	 */
+	private fixLabelClipping(element: HTMLElement) {
+		const svg = element.querySelector('svg');
+		if (!svg) return;
+
+		svg.querySelectorAll('foreignObject').forEach((fo) => {
+			const inner = fo.firstElementChild as HTMLElement | null;
+			if (!inner) return;
+
+			const foreignObject = fo as SVGForeignObjectElement;
+			const current = foreignObject.width.baseVal.value;
+			const content = inner.scrollWidth;
+			if (current <= 0 || content <= current) return;
+
+			const newWidth = content + 4;
+			const delta = newWidth - current;
+			const x = foreignObject.x.baseVal.value;
+			foreignObject.setAttribute('width', String(newWidth));
+			foreignObject.setAttribute('x', String(x - delta / 2));
+		});
 	}
 
 	private buildExportContext(): import('./export').ExportContext {
