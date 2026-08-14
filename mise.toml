@@ -73,14 +73,21 @@ depends = ["build"]
 run = """
 set -eu
 plugin=".obsidian/plugins/ct-pretty-mermaid"
-for vault in \
-  "$HOME/Vaults/vault-1" \
-  "$HOME/Vaults/vault-2" \
-  "$HOME/Vaults/vault-7"; do
+
+# Target vaults — one path per line. Add/remove freely; blank lines and
+# '#' comments are ignored. $HOME expands (heredoc delimiter is unquoted).
+while IFS= read -r vault; do
+  case "$vault" in ''|'#'*) continue ;; esac
   [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
   dir="$vault/$plugin"
   mkdir -p "$dir"
   cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
   echo "deployed -> $dir"
-done
+done <<EOF
+$HOME/Vaults/vault-7
+$HOME/Vaults/vault-2
+$HOME/Vaults/vault-3
+$HOME/Vaults/vault-1
+$HOME/Vaults/vault-4
+EOF
 """
