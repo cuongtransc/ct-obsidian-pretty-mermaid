@@ -60,6 +60,9 @@ tests/e2e/plugin-bundle.js
 .obsidian/
 test-vault/
 
+# Sample notes / exported PDFs used for manual debugging (not plugin code)
+data/
+
 tmp/
 
 # AI
