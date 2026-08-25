@@ -93,6 +93,65 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
     expect(result.out).toMatch(/font-weight:\s*700/);
   });
 
+  test('inlineSelfContainedStyles makes a live SVG self-contained in place (embedded theme CSS + resolved font, no unresolved var)', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const result = await page.evaluate(() => {
+      const svg = document.querySelector('.mermaid svg');
+      // Sample the SAME element the helper resolves the font from (a label node),
+      // not the svg root, so the expected on-screen family matches what's embedded.
+      const sample = svg.querySelector('text, tspan, .nodeLabel, .edgeLabel, .label, foreignObject') || svg;
+      const live = getComputedStyle(sample).fontFamily;
+      // Mermaid injects its own <style>, so key on OUR marker, not any <style>.
+      const marker = () => Array.from(svg.querySelectorAll('style'))
+        .map((s) => s.textContent).find((t) => t.includes('PMTEST'));
+      // Before: our theme CSS lives only in document.head — the SVG does not carry it.
+      const before = marker() !== undefined;
+      // Mutate the live SVG in place so it is self-contained when detached from Obsidian.
+      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
+      const embedded = marker() || '';
+      return { before, after: embedded !== '', embedded, live };
+    });
+
+    // Our theme CSS was not embedded in the SVG before; it is after.
+    expect(result.before).toBe(false);
+    expect(result.after).toBe(true);
+    // Font is embedded as a concrete resolved family, not an unresolved CSS variable.
+    const fontRuleMatch = result.embedded.match(/text,tspan,\.nodeLabel[^}]*\{font-family:([^!}]*)!important;\}/);
+    expect(fontRuleMatch).toBeTruthy();
+    expect(fontRuleMatch[1]).not.toContain('var(');
+    const firstToken = result.live.split(',')[0].replace(/["']/g, '').trim();
+    expect(result.embedded).toContain(firstToken);
+  });
+
+  test('inlineSelfContainedStyles is idempotent — repeated calls do not stack duplicate <style> blocks', async ({ page }) => {
+    await page.goto('http://localhost:3002');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.__initPlugin());
+    await page.evaluate(() => {
+      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
+    });
+    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
+    await page.waitForTimeout(1000);
+
+    const count = await page.evaluate(() => {
+      const svg = document.querySelector('.mermaid svg');
+      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
+      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
+      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
+      return svg.querySelectorAll('style[data-pm-embedded]').length;
+    });
+
+    expect(count).toBe(1);
+  });
+
   test('rasterizes to a PNG whose pixel size equals intrinsic × scale', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');
