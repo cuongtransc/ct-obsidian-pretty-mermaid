@@ -1052,3 +1052,26 @@
 .pretty-mermaid-zoom-controls button:hover {
   background: rgba(255, 255, 255, 0.35);
 }
+
+/* Print / PDF export (e.g. obsidian-better-export-pdf).
+   A rendered Mermaid <svg> is a monolithic box for pagination — the print
+   engine will not split it across pages. Left uncapped, `max-width:100%` scales
+   a tall diagram to full page width, making it taller than one page; the engine
+   then pushes the whole unsplittable svg to a fresh page, and the bordered
+   container starts one page earlier — leaving a blank bordered page before the
+   diagram. Cap the diagram to one page (shrinking proportionally, not stretching
+   width) so it stays whole on a single page. `100vh` is the print page box; the
+   buffer leaves room for a heading above it plus the container's padding/border.
+   Tune the buffer if your export uses an unusually small page or large margins. */
+@media print {
+  .pretty-mermaid-enhanced {
+    box-shadow: none;
+  }
+
+  .pretty-mermaid-enhanced svg {
+    max-height: calc(100vh - 2in);
+    width: auto;
+    max-width: 100%;
+    height: auto;
+  }
+}
