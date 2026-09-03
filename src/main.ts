@@ -7,7 +7,8 @@ import {
 	USER_STYLED_ATTR,
 	USER_SCAN_ATTR,
 } from './types';
-import { getActivePalette, generateThemeCss } from './themes';
+import { getActivePalette, generateThemeCss, THEME_INKS } from './themes';
+import { enforceLabelContrast } from './contrast';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
@@ -129,6 +130,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.applyMermaidTheme();
 		this.applyMultiColorElements(element);
 		this.fixLabelClipping(element);
+		// Last, and deliberately so: it grades the finished picture, including
+		// every repaint the two passes above just made.
+		enforceLabelContrast(element, THEME_INKS[this.settings.theme], (el) => this.isUserStyled(el));
 		this.zoomModal.addExpandButton(element);
 		this.zoomModal.addExportButton(element, () => this.buildExportContext());
 	}

@@ -85,9 +85,11 @@ while IFS= read -r vault; do
   echo "deployed -> $dir"
 done <<EOF
 $HOME/Vaults/vault-7
+$HOME/Vaults/vault-5
 $HOME/Vaults/vault-2
 $HOME/Vaults/vault-3
 $HOME/Vaults/vault-1
 $HOME/Vaults/vault-4
+$HOME/Vaults/vault-6
 EOF
 """

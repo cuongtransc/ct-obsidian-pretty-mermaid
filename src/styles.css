@@ -868,6 +868,55 @@
   fill: #f3f4f6 !important;
 }
 
+/* ===== Label tspans follow their parent <text> =====
+
+   Mermaid colors a label twice: once on the `<text>` and once on its `<tspan>`
+   children (`.noteText, .noteText > tspan { fill: ... }`). The tspan is what
+   actually paints, so setting only the parent has no effect on screen.
+
+   Every rule above sets the parent. That was invisible until a diagram pinned a
+   Mermaid theme whose two halves disagree with ours: `neutral` pairs a dark
+   note box with WHITE note text, so repainting the box pale yellow and leaving
+   the tspan alone rendered white glyphs on yellow.
+
+   Class selectors carry lower specificity than Mermaid's `#mermaid-xxx ...`
+   rules but win anyway — Mermaid emits its theme CSS without `!important`.
+
+   `.actor` is deliberately absent: that class selects the actor BOX and its
+   label alike, so its text and tspan are meant to differ. */
+
+.pretty-mermaid-classic .messageText tspan,
+.pretty-mermaid-classic .loopText tspan,
+.pretty-mermaid-classic .labelText tspan,
+.pretty-mermaid-classic .noteText tspan,
+.pretty-mermaid-classic .classText tspan,
+.pretty-mermaid-classic .classTitleText tspan,
+.pretty-mermaid-classic .taskText0 tspan,
+.pretty-mermaid-classic .taskText1 tspan,
+.pretty-mermaid-classic .taskText2 tspan,
+.pretty-mermaid-classic .taskText3 tspan,
+.pretty-mermaid-classic .taskTextOutsideRight tspan,
+.pretty-mermaid-classic .taskTextOutsideLeft tspan,
+.pretty-mermaid-classic .sequenceNumber tspan {
+  fill: inherit !important;
+}
+
+.pretty-mermaid-monochrome .messageText tspan,
+.pretty-mermaid-monochrome .loopText tspan,
+.pretty-mermaid-monochrome .labelText tspan,
+.pretty-mermaid-monochrome .noteText tspan,
+.pretty-mermaid-monochrome .classText tspan,
+.pretty-mermaid-monochrome .classTitleText tspan,
+.pretty-mermaid-monochrome .taskText0 tspan,
+.pretty-mermaid-monochrome .taskText1 tspan,
+.pretty-mermaid-monochrome .taskText2 tspan,
+.pretty-mermaid-monochrome .taskText3 tspan,
+.pretty-mermaid-monochrome .taskTextOutsideRight tspan,
+.pretty-mermaid-monochrome .taskTextOutsideLeft tspan,
+.pretty-mermaid-monochrome .sequenceNumber tspan {
+  fill: inherit !important;
+}
+
 /* ===== Zoom Modal ===== */
 
 /* Expand button — appears on diagram hover */

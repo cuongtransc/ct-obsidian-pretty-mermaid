@@ -47,13 +47,127 @@ export const THEME_PALETTES: Record<PrettyMermaidSettings['theme'], ThemePalette
 	},
 };
 
-export function getActivePalette(theme: PrettyMermaidSettings['theme']): ColorPalette {
-	const isDark = document.body.classList.contains('theme-dark');
-	const palettes = THEME_PALETTES[theme];
-	return isDark ? palettes.dark : palettes.light;
+/**
+ * The two label colors each theme owns: one meant to sit on a light backdrop,
+ * one on a dark. enforceLabelContrast() picks whichever reads better against
+ * the backdrop it actually measured, so a repaired label still looks like the
+ * theme instead of dropping to raw black or white.
+ */
+export const THEME_INKS: Record<PrettyMermaidSettings['theme'], { onLight: string; onDark: string }> = {
+	classic: { onLight: '#333333', onDark: '#e0e0e0' },
+	monochrome: { onLight: '#374151', onDark: '#f3f4f6' },
+};
+
+export function isDarkMode(): boolean {
+	return document.body.classList.contains('theme-dark');
 }
 
-export function getMermaidThemeVariables(theme: PrettyMermaidSettings['theme']): Record<string, string> {
+export function getActivePalette(theme: PrettyMermaidSettings['theme']): ColorPalette {
+	const palettes = THEME_PALETTES[theme];
+	return isDarkMode() ? palettes.dark : palettes.light;
+}
+
+/**
+ * What changes when Obsidian is in dark mode.
+ *
+ * The light table below is the plugin's palette written as Mermaid theme
+ * variables; these are the entries that cannot survive a dark background. They
+ * are not new colors — each one already appears in the `.theme-dark` blocks of
+ * styles.css, restated here because the stylesheet generated from this table is
+ * injected into <head> and therefore wins the cascade over those blocks:
+ * `.pretty-mermaid-x .messageText:not([data-pm-user-styled])` and
+ * `.theme-dark .pretty-mermaid-x .messageText` tie at the same specificity, so
+ * document order decides. Leaving this table light-only is what painted every
+ * label in a light ink on a dark box.
+ *
+ * Box fills are absent on purpose: the palette pass writes those inline from
+ * getActivePalette(), which is already dark-aware.
+ */
+const DARK_OVERRIDES: Record<PrettyMermaidSettings['theme'], Record<string, string>> = {
+	classic: {
+		primaryColor: '#2A2A4A',
+		primaryTextColor: '#e0e0e0',
+		primaryBorderColor: '#B39DDB',
+		lineColor: '#B39DDB',
+		sectionBkgColor: '#2A2A4A',
+		altSectionBkgColor: '#2A2A4A',
+		gridColor: '#4A4A5A',
+		secondaryColor: '#3A3A20',
+		tertiaryColor: '#1e1e2e',
+		background: '#1e1e2e',
+		mainBkg: '#2A2A4A',
+		secondBkg: '#3A3A20',
+		tertiaryBkg: '#1e1e2e',
+		clusterBkg: '#3A3A20',
+		clusterBorder: '#D4D466',
+		defaultLinkColor: '#B39DDB',
+		titleColor: '#e0e0e0',
+		edgeLabelBackground: '#2A2A4A',
+		actorBorder: '#B39DDB',
+		actorBkg: '#2A2A4A',
+		actorTextColor: '#e0e0e0',
+		actorLineColor: '#B39DDB',
+		signalColor: '#B39DDB',
+		signalTextColor: '#e0e0e0',
+		noteBkgColor: '#3A3A20',
+		noteBorderColor: '#D4D466',
+		noteTextColor: '#e0e0e0',
+		activationBkgColor: '#2A2A4A',
+		activationBorderColor: '#B39DDB',
+		labelBoxBkgColor: '#2A2A4A',
+		labelBoxBorderColor: '#B39DDB',
+		labelTextColor: '#e0e0e0',
+		loopTextColor: '#e0e0e0',
+		altBackground: '#1e1e2e',
+		nodeTextColor: '#e0e0e0',
+	},
+	monochrome: {
+		primaryColor: '#374151',
+		primaryTextColor: '#f3f4f6',
+		primaryBorderColor: '#6b7280',
+		lineColor: '#9ca3af',
+		sectionBkgColor: '#374151',
+		altSectionBkgColor: '#374151',
+		gridColor: '#4b5563',
+		secondaryColor: '#4b5563',
+		tertiaryColor: '#1f2937',
+		background: '#1f2937',
+		mainBkg: '#374151',
+		secondBkg: '#4b5563',
+		tertiaryBkg: '#1f2937',
+		clusterBkg: '#374151',
+		clusterBorder: '#6b7280',
+		defaultLinkColor: '#9ca3af',
+		titleColor: '#f3f4f6',
+		edgeLabelBackground: '#374151',
+		actorBorder: '#6b7280',
+		actorBkg: '#374151',
+		actorTextColor: '#f3f4f6',
+		actorLineColor: '#9ca3af',
+		signalColor: '#9ca3af',
+		signalTextColor: '#f3f4f6',
+		noteBkgColor: '#4b5563',
+		noteBorderColor: '#6b7280',
+		noteTextColor: '#f3f4f6',
+		activationBkgColor: '#374151',
+		activationBorderColor: '#6b7280',
+		labelBoxBkgColor: '#374151',
+		labelBoxBorderColor: '#6b7280',
+		labelTextColor: '#f3f4f6',
+		loopTextColor: '#f3f4f6',
+		altBackground: '#1f2937',
+		nodeTextColor: '#f3f4f6',
+	},
+};
+
+export function getMermaidThemeVariables(
+	theme: PrettyMermaidSettings['theme'],
+	isDark: boolean = isDarkMode()
+): Record<string, string> {
+	return { ...lightThemeVariables(theme), ...(isDark ? DARK_OVERRIDES[theme] : {}) };
+}
+
+function lightThemeVariables(theme: PrettyMermaidSettings['theme']): Record<string, string> {
 	if (theme === 'classic') {
 		return {
 			primaryColor: '#ECECFF',
@@ -145,8 +259,8 @@ export function getMermaidThemeVariables(theme: PrettyMermaidSettings['theme']):
 	}
 }
 
-export function generateThemeCss(theme: PrettyMermaidSettings['theme']): string {
-	const themeVars = getMermaidThemeVariables(theme);
+export function generateThemeCss(theme: PrettyMermaidSettings['theme'], isDark: boolean = isDarkMode()): string {
+	const themeVars = getMermaidThemeVariables(theme, isDark);
 	const className = `pretty-mermaid-${theme}`;
 	// Never repaint elements the diagram author colored themselves — see
 	// markUserStyledElements() in main.ts.
@@ -296,6 +410,21 @@ export function generateThemeCss(theme: PrettyMermaidSettings['theme']): string 
 
 		.${className} .sequenceNumber${ns} {
 			fill: var(--mermaid-sequence-number-color) !important;
+		}
+
+		/* Mermaid colors a label twice — on the <text> and on its <tspan>
+		   children — and the tspan is what paints. Every rule above sets only
+		   the parent, so a Mermaid theme whose halves disagree with ours (e.g.
+		   'neutral': dark note box, WHITE note text) left white glyphs on the
+		   pale note box this stylesheet had just repainted. '.actor' is
+		   deliberately absent: that class selects the actor box and its label
+		   alike, so the two are meant to differ. */
+		.${className} .messageText${ns} tspan,
+		.${className} .loopText${ns} tspan,
+		.${className} .labelText${ns} tspan,
+		.${className} .noteText${ns} tspan,
+		.${className} .sequenceNumber${ns} tspan {
+			fill: inherit !important;
 		}
 	`;
 }

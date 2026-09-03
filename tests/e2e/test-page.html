@@ -58,10 +58,14 @@
     /**
      * Initialize the actual plugin (calls onload).
      */
-    window.__initPlugin = async function() {
+    window.__initPlugin = async function(settings) {
       const PluginClass = PluginModule.default;
       pluginInstance = new PluginClass();
       pluginInstance.app = window.__obsidianApp;
+      // Seeds what loadData() returns, so a spec can exercise a non-default
+      // plugin theme through the real settings path instead of poking at
+      // pluginInstance.settings after the fact.
+      if (settings) pluginInstance._data = settings;
       await pluginInstance.onload();
       return true;
     };
