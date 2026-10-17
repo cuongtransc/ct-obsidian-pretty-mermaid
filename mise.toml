@@ -45,10 +45,13 @@ run = "tsc -noEmit -skipLibCheck"
 
 [tasks.test]
 description = "Run the Playwright suite"
+# E2E servers serve dist/main.js, so the bundle must exist first.
+depends = ["build"]
 run = "playwright test --config tests/playwright.config.ts"
 
 [tasks."test:server"]
-description = "Serve the E2E fixture page for manual checks (:3000)"
+description = "Serve the E2E fixture page for manual checks"
+depends = ["build"]
 run = "node tests/test-server.js"
 
 [tasks.ci]
@@ -74,11 +77,11 @@ plugin=".obsidian/plugins/ct-pretty-mermaid"
 # '#' comments are ignored. $HOME expands (heredoc delimiter is unquoted).
 while IFS= read -r vault; do
   case "$vault" in ''|'#'*) continue ;; esac
-  [ -d "$vault" ] || { echo "deploy: vault not found: $vault" >&2; exit 1; }
+  [ -d "$vault" ] || { echo "ext:install: vault not found: $vault" >&2; exit 1; }
   dir="$vault/$plugin"
   mkdir -p "$dir"
   cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
-  echo "deployed -> $dir"
+  echo "installed -> $dir"
 done <<EOF
 $HOME/Vaults/vault-7
 $HOME/Vaults/vault-5
