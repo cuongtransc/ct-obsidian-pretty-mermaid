@@ -1,4 +1,7 @@
-min_version = "2026.2.18"
+min_version = "2026.9.0"
+
+[settings]
+experimental = true    # [deps] is experimental
 
 [tools]
 node = "24"
@@ -8,11 +11,10 @@ _.path = ['{{config_root}}/node_modules/.bin']
 NODE_ENV = "{{ env.NODE_ENV | default(value='development') }}"
 
 # ─── Setup ────────────────────────────────────────────────────────
-[tasks.install]
-alias = "i"
-description = "Install dependencies"
-sources = ["package.json", "package-lock.json"]
-outputs = ["node_modules/.package-lock.json"]
+# Dependencies: mise runs this before every `mise run` when stale.
+# By hand: `mise deps`.
+[deps.npm]
+auto = true
 run = "npm install"
 
 [tasks.clean]
@@ -21,15 +23,12 @@ run = "rm -rf dist node_modules"
 
 # ─── Build ────────────────────────────────────────────────────────
 [tasks.dev]
-alias = "d"
-description = "Watch-mode dev build"
-depends = ["install"]
+description = "Rebuild the plugin on every source change"
 run = "node scripts/esbuild.config.mjs"
 
 [tasks.build]
-alias = "b"
-description = "Production build"
-depends = ["lint"]
+description = "Production bundle into dist/"
+depends = ["typecheck"]
 sources = [
     "src/**/*.ts",
     "src/styles.css",
@@ -40,35 +39,32 @@ outputs = ["dist/main.js"]
 run = "node scripts/esbuild.config.mjs production"
 
 # ─── Quality ──────────────────────────────────────────────────────
-[tasks.lint]
-alias = "l"
-description = "TypeScript static analysis"
-depends = ["install"]
+[tasks.typecheck]
+description = "Type-check without emitting"
 run = "tsc -noEmit -skipLibCheck"
 
 [tasks.test]
-alias = "t"
-description = "Run Playwright test suite"
-depends = ["install"]
+description = "Run the Playwright suite"
 run = "playwright test --config tests/playwright.config.ts"
 
-[tasks.test-server]
-alias = "ts"
-description = "Start E2E test server (port 3000)"
-depends = ["install"]
+[tasks."test:server"]
+description = "Serve the E2E fixture page for manual checks (:3000)"
 run = "node tests/test-server.js"
 
 [tasks.ci]
-description = "Full pipeline: lint, build, test"
-depends = ["lint", "build", "test"]
+description = "The gate: typecheck, build, tests"
+depends = ["typecheck", "build", "test"]
+run = "echo 'ci passed'"
 
 # ─── Release ──────────────────────────────────────────────────────
-[tasks.version]
-description = "Bump manifest and versions files"
+[tasks."release:version"]
+description = "Bump manifest.json and versions.json, then stage them"
 run = "node scripts/version-bump.mjs && git add manifest.json versions.json"
 
-[tasks.deploy]
-description = "Copy the built plugin (main.js, manifest.json, styles.css from dist/) into local Obsidian plugin folders. Runs build first; idempotent (overwrites), and fails loud if a target folder is missing."
+# Copies main.js, manifest.json and styles.css from dist/ into each vault's
+# plugin folder. Idempotent (overwrites); fails loud if a vault is missing.
+[tasks."ext:install"]
+description = "Install the built plugin into the local Obsidian vaults"
 depends = ["build"]
 run = """
 set -eu

@@ -192,21 +192,21 @@ The project uses [mise](https://mise.jdx.dev/) for task orchestration. See
 
 ```bash
 # Setup
-mise run install              # Install dependencies (alias: i)
+mise deps                     # Install dependencies (also automatic before mise run)
 mise run clean                # Remove dist/ and node_modules/
 
 # Development
-mise run dev                  # Watch-mode esbuild (alias: d)
-mise run build                # Production build (alias: b) — depends on lint
-mise run deploy               # Copy dist/ to local Obsidian vaults
+mise run dev                  # Watch-mode esbuild
+mise run build                # Production build — depends on typecheck
+mise run ext:install          # Copy dist/ to local Obsidian vaults
 
 # Quality
-mise run lint                 # tsc -noEmit static analysis (alias: l)
-mise run test                 # Full Playwright suite (alias: t)
-mise run test-server          # E2E test server, port 3000 (alias: ts)
+mise run typecheck            # tsc -noEmit static analysis
+mise run test                 # Full Playwright suite
+mise run test:server          # E2E test server, port 3000
 
 # CI
-mise run ci                   # lint + build + test
+mise run ci                   # typecheck + build + test
 ```
 
 Direct Playwright invocations remain available for targeted spec filters:
@@ -221,13 +221,13 @@ npx playwright test --update-snapshots                   # refresh baselines
 ### **Development Workflow**
 
 1. **Make Changes**: Edit plugin code under `src/`
-2. **Auto-Verify**: `mise run lint && mise run test`
+2. **Auto-Verify**: `mise run typecheck && mise run test`
 3. **Review Results**:
    - Tests pass → continue
    - Tests fail → inspect `playwright-report/` and diff images under `test-results/`
 4. **Update Baselines**: `npx playwright test --update-snapshots` if changes are intentional
 5. **Manual Check**: Only when tests fail or for final review
-6. **Pre-commit**: `mise run ci` runs the full lint + build + test pipeline
+6. **Pre-commit**: `mise run ci` runs the full typecheck + build + test pipeline
 
 ### **CI/CD Integration**
 - Run tests on every commit
