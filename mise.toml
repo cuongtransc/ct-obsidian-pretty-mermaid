@@ -33,8 +33,9 @@ sources = [
     "src/styles.css",
     "tsconfig.json",
     "scripts/esbuild.config.mjs",
+    "manifest.json",
 ]
-outputs = ["dist/main.js"]
+outputs = ["dist/main.js", "dist/manifest.json", "dist/styles.css"]
 run = "node scripts/esbuild.config.mjs production"
 
 # ─── Quality ──────────────────────────────────────────────────────
