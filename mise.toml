@@ -43,7 +43,7 @@ run = "node scripts/esbuild.config.mjs production"
 description = "Catch type errors without emitting files"
 run = "tsc -noEmit -skipLibCheck"
 
-# Headless Playwright suite (each spec starts its own fixture server).
+# Headless Playwright suite; playwright.config.ts webServer starts the fixture servers.
 # subgraph-styling serves dist/main.js, so run `mise run build` first.
 [tasks.test]
 description = "Run the Playwright suite headless"

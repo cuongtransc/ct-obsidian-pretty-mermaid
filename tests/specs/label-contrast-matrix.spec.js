@@ -1,19 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { spawn, execFileSync } = require('child_process');
-const net = require('net');
-
-let server;
-
-/** The e2e harness pins port 3002; reuse a server another spec file already started. */
-function isPortOpen(port) {
-  return new Promise((resolve) => {
-    const socket = net.connect({ port, host: '127.0.0.1' });
-    socket.on('connect', () => { socket.destroy(); resolve(true); });
-    socket.on('error', () => resolve(false));
-    socket.setTimeout(500, () => { socket.destroy(); resolve(false); });
-  });
-}
-
 /**
  * ONE invariant over the whole axis space, replacing the per-incident specs that
  * only ever re-checked what had already broken once.
@@ -194,19 +179,8 @@ const COLLECT_PAIRS = `(() => {
 })()`;
 
 test.describe('every label stays readable across theme, diagram type and color scheme', () => {
-  // One shared server + one shared bundle build on port 3002. Not serial: a
+  // Server + bundle: webServer in playwright.config.ts. Not serial: a
   // failing axis must not hide the state of the other nineteen.
-
-  test.beforeAll(async () => {
-    if (await isPortOpen(3002)) return;
-    execFileSync('node', ['tests/e2e/build-test-bundle.mjs'], { cwd: process.cwd() });
-    server = spawn('node', ['tests/e2e/test-server.js'], { cwd: process.cwd() });
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  });
-
-  test.afterAll(async () => {
-    if (server) server.kill();
-  });
 
   for (const mermaidTheme of MERMAID_THEMES) {
     for (const pluginTheme of PLUGIN_THEMES) {

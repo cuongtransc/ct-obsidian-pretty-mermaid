@@ -1,15 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { spawn } = require('child_process');
-
-let server;
 
 test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
-  test.beforeAll(async () => {
-    server = spawn('node', ['tests/e2e/test-server.js'], { cwd: process.cwd() });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  });
-  test.afterAll(async () => { if (server) server.kill(); });
-
   test('produces a standalone SVG with inline palette colors and embedded theme CSS', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');

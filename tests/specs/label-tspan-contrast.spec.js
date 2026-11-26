@@ -1,19 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { spawn, execFileSync } = require('child_process');
-const net = require('net');
-
-let server;
-
-/** The e2e harness pins port 3002; reuse a server another spec file already started. */
-function isPortOpen(port) {
-  return new Promise((resolve) => {
-    const socket = net.connect({ port, host: '127.0.0.1' });
-    socket.on('connect', () => { socket.destroy(); resolve(true); });
-    socket.on('error', () => resolve(false));
-    socket.setTimeout(500, () => { socket.destroy(); resolve(false); });
-  });
-}
-
 /**
  * Mirrors the real-world doc that surfaced the bug: a sequence diagram pinned to
  * Mermaid's `neutral` theme, which styles `.noteText > tspan { fill: #fff }` to
@@ -105,19 +90,7 @@ async function collectNoteColors(page) {
 }
 
 test.describe('label tspans inherit the plugin-applied text color', () => {
-  // One shared server + one shared bundle build on port 3002.
   test.describe.configure({ mode: 'serial' });
-
-  test.beforeAll(async () => {
-    if (await isPortOpen(3002)) return;
-    execFileSync('node', ['tests/e2e/build-test-bundle.mjs'], { cwd: process.cwd() });
-    server = spawn('node', ['tests/e2e/test-server.js'], { cwd: process.cwd() });
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  });
-
-  test.afterAll(async () => {
-    if (server) server.kill();
-  });
 
   for (const mode of ['theme-light', 'theme-dark']) {
     test.describe(mode, () => {

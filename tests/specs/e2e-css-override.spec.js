@@ -1,5 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { spawn, execFileSync } = require('child_process');
 
 /**
  * E2E tests for the REAL root cause: the plugin's own CSS !important rules
@@ -9,24 +8,9 @@ const { spawn, execFileSync } = require('child_process');
  * not just inline style attributes.
  */
 
-let server;
-
 test.describe('E2E: CSS Specificity — Plugin Colors Must Win Over !important', () => {
-  test.beforeAll(async () => {
-    execFileSync('node', ['tests/e2e/build-test-bundle.mjs'], { cwd: process.cwd() });
-    server = spawn('node', ['tests/e2e/test-server.js'], {
-      cwd: process.cwd(),
-      env: { ...process.env, PORT: '3003' },
-    });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  });
-
-  test.afterAll(async () => {
-    if (server) server.kill();
-  });
-
   test.beforeEach(async ({ page }) => {
-    await page.goto('http://localhost:3003');
+    await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
   });
