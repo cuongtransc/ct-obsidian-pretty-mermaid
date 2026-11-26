@@ -1,6 +1,6 @@
 {
 	"id": "ct-pretty-mermaid",
-	"name": "Pretty Mermaid",
+	"name": "CT Pretty Mermaid",
 	"version": "1.0.0",
 	"minAppVersion": "0.15.0",
 	"description": "Make your Mermaid diagrams actually pretty. Enhances Obsidian's default Mermaid rendering with better styling, colors, and smooth appearance.",
