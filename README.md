@@ -67,6 +67,10 @@ After Pretty Mermaid:
 - **Style**: Perfect for business presentations and professional documentation
 - **Focus**: Maximum readability and minimal distraction
 
+## ⚠️ Plugin id change
+
+The plugin id changed from `pretty-mermaid` to `ct-pretty-mermaid`. After updating, re-enable the plugin once per vault (Settings > Community plugins).
+
 ## 🛠️ Development
 
 This plugin is built with modern TypeScript and follows Obsidian best practices.

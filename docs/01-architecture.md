@@ -198,7 +198,6 @@ tests/e2e/
 mise run test                                  # all Playwright tests
 mise run typecheck                             # tsc -noEmit static analysis
 mise run ci                                    # typecheck + build + test pipeline
-mise run test:server                           # start E2E dev server (port 3000)
 npx playwright test tests/specs/e2e-plugin     # E2E spec only
 npx playwright test tests/specs/e2e-css-override  # CSS-specificity regression
 ```

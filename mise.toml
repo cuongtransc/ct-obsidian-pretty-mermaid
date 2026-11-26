@@ -15,80 +15,59 @@ NODE_ENV = "{{ env.NODE_ENV | default(value='development') }}"
 # By hand: `mise deps`.
 [deps.npm]
 auto = true
-run = "npm install"
+run = "npm ci"
 
 [tasks.clean]
-description = "Remove build artifacts"
+description = "Remove build artifacts and installed dependencies"
 run = "rm -rf dist node_modules"
 
 # ─── Build ────────────────────────────────────────────────────────
 [tasks.dev]
-description = "Rebuild the plugin on every source change"
+description = "Rebuild main.js on change while developing in a vault"
 run = "node scripts/esbuild.config.mjs"
 
 [tasks.build]
 description = "Production bundle into dist/"
-depends = ["typecheck"]
 sources = [
     "src/**/*.ts",
     "src/styles.css",
     "tsconfig.json",
     "scripts/esbuild.config.mjs",
+    "manifest.json",
 ]
-outputs = ["dist/main.js"]
+outputs = ["dist/main.js", "dist/manifest.json", "dist/styles.css"]
 run = "node scripts/esbuild.config.mjs production"
 
 # ─── Quality ──────────────────────────────────────────────────────
 [tasks.typecheck]
-description = "Type-check without emitting"
+description = "Catch type errors without emitting files"
 run = "tsc -noEmit -skipLibCheck"
 
+# Headless Playwright suite (each spec starts its own fixture server).
+# subgraph-styling serves dist/main.js, so run `mise run build` first.
 [tasks.test]
-description = "Run the Playwright suite"
-# E2E servers serve dist/main.js, so the bundle must exist first.
-depends = ["build"]
+description = "Run the Playwright suite headless"
 run = "playwright test --config tests/playwright.config.ts"
 
-[tasks."test:server"]
-description = "Serve the E2E fixture page for manual checks"
-depends = ["build"]
-run = "node tests/test-server.js"
+# The suite is browser-based, so the fast level is typecheck only.
+[tasks."ci:fast"]
+description = "Fast check while working: type errors only"
+run = ["mise run typecheck"]
 
+# build runs before test: one spec reads dist/main.js.
 [tasks.ci]
-description = "The gate: typecheck, build, tests"
-depends = ["typecheck", "build", "test"]
-run = "echo 'ci passed'"
+description = "Check a finished change: typecheck, build, tests"
+run = ["mise run typecheck", "mise run build", "mise run test"]
 
-# ─── Release ──────────────────────────────────────────────────────
-[tasks."release:version"]
-description = "Bump manifest.json and versions.json, then stage them"
-run = "node scripts/version-bump.mjs && git add manifest.json versions.json"
+# No separate visual suite exists, so this equals ci.
+[tasks."ci:full"]
+description = "Every check and test; what the pipeline runs"
+run = ["mise run typecheck", "mise run build", "mise run test"]
 
-# Copies main.js, manifest.json and styles.css from dist/ into each vault's
-# plugin folder. Idempotent (overwrites); fails loud if a vault is missing.
+# ─── Install ──────────────────────────────────────────────────────
+# obsidian-plugin-install must be on PATH; flags pass through:
+#   mise run ext:install -- --vault PATH -y
 [tasks."ext:install"]
-description = "Install the built plugin into the local Obsidian vaults"
+description = "Install the built plugin into this machine's Obsidian vaults"
 depends = ["build"]
-run = """
-set -eu
-plugin=".obsidian/plugins/ct-pretty-mermaid"
-
-# Target vaults — one path per line. Add/remove freely; blank lines and
-# '#' comments are ignored. $HOME expands (heredoc delimiter is unquoted).
-while IFS= read -r vault; do
-  case "$vault" in ''|'#'*) continue ;; esac
-  [ -d "$vault" ] || { echo "ext:install: vault not found: $vault" >&2; exit 1; }
-  dir="$vault/$plugin"
-  mkdir -p "$dir"
-  cp dist/main.js dist/manifest.json dist/styles.css "$dir/"
-  echo "installed -> $dir"
-done <<EOF
-$HOME/Vaults/vault-7
-$HOME/Vaults/vault-5
-$HOME/Vaults/vault-2
-$HOME/Vaults/vault-3
-$HOME/Vaults/vault-1
-$HOME/Vaults/vault-4
-$HOME/Vaults/vault-6
-EOF
-"""
+run = "obsidian-plugin-install"
