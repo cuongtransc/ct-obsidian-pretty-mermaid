@@ -1,15 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { spawn } = require('child_process');
-
-let server;
 
 test.describe('Pretty Mermaid Plugin - Label clipping', () => {
-  test.beforeAll(async () => {
-    server = spawn('node', ['tests/e2e/test-server.js'], { cwd: process.cwd() });
-    await new Promise((r) => setTimeout(r, 2000));
-  });
-  test.afterAll(async () => { if (server) server.kill(); });
-
   test('restyled label text is not clipped by its foreignObject', async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');

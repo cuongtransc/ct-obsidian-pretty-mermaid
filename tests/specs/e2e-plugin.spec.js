@@ -1,22 +1,7 @@
 const { test, expect } = require('@playwright/test');
-const { spawn, execFileSync } = require('child_process');
 const path = require('path');
 
-let server;
-
 test.describe('E2E: Actual Plugin with Obsidian Lifecycle Simulation', () => {
-  test.beforeAll(async () => {
-    // Build the test bundle (actual plugin code with Obsidian mock)
-    execFileSync('node', ['tests/e2e/build-test-bundle.mjs'], { cwd: process.cwd() });
-
-    server = spawn('node', ['tests/e2e/test-server.js'], { cwd: process.cwd() });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  });
-
-  test.afterAll(async () => {
-    if (server) server.kill();
-  });
-
   test.beforeEach(async ({ page }) => {
     await page.goto('http://localhost:3002');
     await page.waitForLoadState('networkidle');

@@ -1,18 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { spawn } = require('child_process');
-
-let server;
 
 test.describe('Pretty Mermaid Plugin - Color Override & Sizing', () => {
-  test.beforeAll(async () => {
-    server = spawn('node', ['tests/test-server-color.js'], { cwd: process.cwd() });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-  });
-
-  test.afterAll(async () => {
-    if (server) server.kill();
-  });
-
   test('should override Mermaid default inline styles on initial render', async ({ page }) => {
     await page.goto('http://localhost:3001');
 
