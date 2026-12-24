@@ -18,7 +18,7 @@
 	"author": "Cuong Tran",
 	"license": "MIT",
 	"devDependencies": {
-		"@playwright/test": "^1.54.1",
+		"@playwright/test": "^1.66.1",
 		"@types/node": "^16.11.6",
 		"builtin-modules": "3.3.0",
 		"esbuild": "^0.28.0",
