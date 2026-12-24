@@ -50,7 +50,8 @@
   border-color: #374151;
 }
 
-/* Download/export button — appears on diagram hover. Top-left, because the
+/* Download/export button — appears on diagram hover or keyboard focus, and always
+   on touch screens. While hidden it takes no clicks. Top-left, because the
    renderer's zoom controls take the top-right corner. */
 .pretty-mermaid-download-btn {
   position: absolute;
@@ -68,13 +69,23 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.15s ease, background 0.15s ease;
   z-index: 10;
   padding: 0;
 }
 
-.pretty-mermaid-zoomable:hover .pretty-mermaid-download-btn {
+.pretty-mermaid-zoomable:hover .pretty-mermaid-download-btn,
+.pretty-mermaid-download-btn:focus-visible {
   opacity: 1;
+  pointer-events: auto;
+}
+
+@media screen and (hover: none) {
+  .pretty-mermaid-download-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .pretty-mermaid-download-btn:hover {

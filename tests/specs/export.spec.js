@@ -409,4 +409,45 @@ test.describe('Pretty Mermaid Plugin - Export', () => {
     });
     expect(hitsToolbar).toBe(true);
   });
+
+  const buttonState = (page) => page.evaluate(() => {
+    const btn = document.querySelector('.pretty-mermaid-download-btn');
+    const r = btn.getBoundingClientRect();
+    return {
+      opacity: getComputedStyle(btn).opacity,
+      takesClicks: btn.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+    };
+  });
+  const HIDDEN = { opacity: '0', takesClicks: false };
+  const SHOWN = { opacity: '1', takesClicks: true };
+
+  test('the export button takes clicks only while it is shown', async ({ page }) => {
+    await open(page);
+    await inject(page, 'flowchart TD\n A[Start] --> B[End]');
+    await page.mouse.move(0, 0);
+    await expect.poll(() => buttonState(page)).toEqual(HIDDEN);
+    await page.locator('.mermaid').hover();
+    await expect.poll(() => buttonState(page)).toEqual(SHOWN);
+    await page.mouse.move(0, 0);
+    await expect.poll(() => buttonState(page)).toEqual(HIDDEN);
+  });
+
+  test('keyboard focus shows the export button', async ({ page }) => {
+    await open(page);
+    await inject(page, 'flowchart TD\n A[Start] --> B[End]');
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.pretty-mermaid-download-btn')).toBeFocused();
+    await expect.poll(() => buttonState(page)).toEqual(SHOWN);
+  });
+
+  test('the export button is always shown on a touch screen', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+    const page = await context.newPage();
+    await open(page);
+    await inject(page, 'flowchart TD\n A[Start] --> B[End]');
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+    await expect.poll(() => buttonState(page)).toEqual(SHOWN);
+    await context.close();
+  });
 });
