@@ -66,11 +66,11 @@ The source names no renderer markup: no Pele class names and no Mermaid.js selec
 |---|---|
 | Markdown post-processor | enhance the `.mermaid` containers in the rendered element |
 | Per-container `MutationObserver` | wait for the `<svg>` of a container that is not ready, then disconnect |
-| `MutationObserver` on `document.body` (child list) | catch containers and svgs added later; debounced 100 ms |
+| `MutationObserver` on `document.body` (child list) | catch containers and svgs added later, re-renders included; debounced 100 ms |
 | `MutationObserver` on `document.body` (`class`) | light/dark switch: remove and re-apply after 100 ms |
 | `active-leaf-change` | remove and re-apply after 200 ms |
 
-A change in the settings tab also removes and re-applies. The class `pretty-mermaid-enhanced` keeps a container from being processed twice. Turning the plugin off or unloading it removes the classes, the theme rule and the contrast repairs, and unloading disconnects the observers.
+A change in the settings tab also removes and re-applies. Each `<svg>` is enhanced once. The plugin remembers the svg, not the container, because the renderer replaces the svg in the same container when its width or font changes; the new svg is then enhanced again. Turning the plugin off or unloading it removes the classes, the theme rule and the contrast repairs, and unloading disconnects the observers.
 
 ## Label contrast pass
 
@@ -116,6 +116,7 @@ tests/specs/
   pele-theme.spec.js        - theme values, author colors, on/off and mode switches, src markup ban
   pele-contrast.spec.js     - label repairs and a readability matrix over diagram types
   e2e-plugin.spec.js        - lifecycle and render timing
+  pele-mount.spec.js        - diagrams mounted as Obsidian does: re-renders and zoom
   export.spec.js            - export, save strategies, export button
   pdf-export.spec.js        - print height cap
 ```

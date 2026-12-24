@@ -18,6 +18,11 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	private svgWaitObservers: MutationObserver[] = [];
 	private diagramButtons = new DiagramButtons();
+	/**
+	 * The svgs already enhanced. Kept per svg, not per container: the renderer
+	 * replaces the svg inside the same container when its width or font changes.
+	 */
+	private enhancedSvgs = new WeakSet<Element>();
 
 	async onload() {
 		await this.loadSettings();
@@ -104,20 +109,20 @@ export default class PrettyMermaidPlugin extends Plugin {
 		});
 	}
 
-	private isSvgReady(element: HTMLElement): boolean {
-		const svg = element.querySelector('svg');
-		return svg !== null && svg.childElementCount > 0;
+	/** The drawn diagram, or null. A direct child: buttons in the container hold svg icons too. */
+	private readySvg(element: HTMLElement): Element | null {
+		const svg = element.querySelector(':scope > svg');
+		return svg && svg.childElementCount > 0 ? svg : null;
 	}
 
 	private enhanceMermaidDiagram(element: HTMLElement) {
-		if (element.hasClass('pretty-mermaid-enhanced')) {
-			return;
-		}
-
-		if (!this.isSvgReady(element)) {
+		const svg = this.readySvg(element);
+		if (!svg) {
 			this.observeUntilSvgReady(element);
 			return;
 		}
+		if (this.enhancedSvgs.has(svg)) return;
+		this.enhancedSvgs.add(svg);
 
 		element.addClass('pretty-mermaid-enhanced');
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
@@ -143,7 +148,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		element.setAttribute('data-pm-observing', '');
 
 		const observer = new MutationObserver(() => {
-			if (this.isSvgReady(element)) {
+			if (this.readySvg(element)) {
 				observer.disconnect();
 				element.removeAttribute('data-pm-observing');
 				this.enhanceMermaidDiagram(element);
@@ -167,6 +172,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	}
 
 	private removePrettyMermaidStyles() {
+		this.enhancedSvgs = new WeakSet();
 		const enhancedElements = document.querySelectorAll('.pretty-mermaid-enhanced');
 		enhancedElements.forEach((el) => {
 			clearContrastRepairs(el as HTMLElement);
@@ -212,10 +218,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 								shouldProcess = true;
 							}
 
-							// Detect SVG being injected into an already-existing .mermaid container
+							// An svg put into an existing .mermaid container: a late first render or a re-render
 							if (element.tagName === 'svg' || element.tagName === 'SVG') {
-								const parent = element.closest('.mermaid');
-								if (parent && !parent.classList.contains('pretty-mermaid-enhanced')) {
+								if (element.closest('.mermaid')) {
 									shouldProcess = true;
 								}
 							}

@@ -19,6 +19,12 @@ async function inject(page, code) {
   await page.waitForTimeout(250);
 }
 
+/** Mount a diagram as Obsidian does and wait until the plugin's own layout changes settle. */
+async function mount(page, code, opts = {}) {
+  await page.evaluate(([c, o]) => window.__mountDiagram(c, o), [code, opts]);
+  await page.waitForTimeout(500);
+}
+
 /** Computed paint of the flowchart node whose id is `dataId`. */
 async function paint(page, dataId) {
   return page.evaluate((id) => {
@@ -35,4 +41,4 @@ async function paint(page, dataId) {
   }, dataId);
 }
 
-module.exports = { PELE_URL, rgb, open, inject, paint };
+module.exports = { PELE_URL, rgb, open, inject, mount, paint };
