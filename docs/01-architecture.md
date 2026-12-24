@@ -33,7 +33,7 @@ src/
   themes.ts    - One table of CSS variable values per theme and mode; theme inks
   styles.css   - Container frame, export button, dark-mode filter reset, print rule
   contrast.ts  - Measures each label against the shape behind it and repairs low contrast
-  zoom.ts      - The hover export button
+  zoom.ts      - The export button: shown on hover, on keyboard focus, and always on touch screens
   export.ts    - SVG serialization, PNG rasterization, save strategies, export menu
   settings.ts  - Settings tab (enable, theme, PNG scale, export folder)
   types.ts     - Settings type and defaults
@@ -70,7 +70,7 @@ The source names no renderer markup: no Pele class names and no Mermaid.js selec
 | `MutationObserver` on `document.body` (`class`) | light/dark switch: remove and re-apply after 100 ms |
 | `active-leaf-change` | remove and re-apply after 200 ms |
 
-A change in the settings tab also removes and re-applies. Each `<svg>` is enhanced once. The plugin remembers the svg, not the container, because the renderer replaces the svg in the same container when its width or font changes; the new svg is then enhanced again. Turning the plugin off or unloading it removes the classes, the theme rule and the contrast repairs, and unloading disconnects the observers.
+A change in the settings tab also removes and re-applies. Each `<svg>` is enhanced once. The plugin remembers the svg, not the container, because the renderer replaces the svg in the same container when its width or font changes; the new svg is then enhanced again. Turning the plugin off or unloading it removes the classes, the theme rule, the export button and the contrast repairs. Unloading also disconnects the observers and cancels every pending refresh, and nothing is enhanced while the plugin is off.
 
 ## Label contrast pass
 

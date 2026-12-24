@@ -239,19 +239,7 @@ npx playwright test --config tests/playwright.config.ts tests/specs/pele-theme.s
 
 ### **Plugin Structure**
 
-```
-src/
-├── main.ts        Plugin lifecycle, post-processor, MutationObservers, palette application
-├── themes.ts      Color palettes (light/dark), CSS variable + theme CSS generation
-├── styles.css     Static CSS: layout, base theme rules, dark-mode filter reset, zoom UI
-├── zoom.ts        Hover expand/export buttons + fullscreen pan/zoom modal
-├── export.ts      SVG/PNG export: serialize, rasterize, save, export menu
-├── contrast.ts    Label contrast measurement and repair
-├── settings.ts    Settings tab UI (enable/disable, theme picker, export options)
-└── types.ts       PrettyMermaidSettings, ColorPalette, DOM marker names
-```
-
-See `docs/01-architecture.md` for the full render-flow and observer architecture.
+See [docs/01-architecture.md](01-architecture.md) for the source files, the render flow and the observers.
 
 ### **Key Technologies**
 - **TypeScript**: Type-safe plugin development
