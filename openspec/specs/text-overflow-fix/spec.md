@@ -1,4 +1,6 @@
 ### Requirement: SVG overflow is visible
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the plugin no longer expands the SVG `viewBox`; `overflow: visible` remains.
+
 The plugin SHALL set `overflow: visible` on Mermaid SVG elements to prevent the browser from clipping content at the SVG viewport boundary.
 
 #### Scenario: Text near SVG edge is not clipped

@@ -1,230 +1,132 @@
 # Architecture: Pretty Mermaid Plugin
 
-## Engine Render Flow
+Requires Obsidian 1.15 or later, where Mermaid code blocks are drawn by Obsidian's own renderer, Pele. Older versions of Obsidian stay on plugin version 1.1.0.
+
+## Render flow
 
 ```
-Obsidian opens note
+Obsidian renders a note
         |
         v
-Markdown post-processors fire (in registration order)
+Obsidian creates <div class="mermaid"> and Pele puts an <svg> in it
         |
         v
-Obsidian's built-in Mermaid post-processor:
-  1. Creates <div class="mermaid">
-  2. Calls Mermaid.js to render SVG (async)
-  3. Mermaid.js injects <svg> with inline fill/stroke styles
+The plugin finds the container (post-processor or observer)
         |
-        v
-Our registerMarkdownPostProcessor fires:
-  1. processMermaidDiagrams(element)
-  2. Each `.mermaid` container --> enhanceMermaidDiagram(element)
+        +--> svg has children --> enhanceMermaidDiagram
+        |                           1. add .pretty-mermaid-enhanced and .pretty-mermaid-<theme>
+        |                           2. write the theme rule into <head>
+        |                           3. label contrast pass
+        |                           4. add the export button
         |
-        +--> isSvgReady === true  --> apply theme + palette colors --> done
-        |
-        +--> isSvgReady === false --> observeUntilSvgReady(element)
-                                        attaches per-element MutationObserver
-                                        (childList, subtree)
-                                        fires instantly when SVG appears
-                                        disconnects, re-enters enhanceMermaidDiagram
+        +--> not yet          --> observeUntilSvgReady: a MutationObserver on that
+                                  container, then enhanceMermaidDiagram again
 ```
 
-## Component Overview
+The plugin does not modify the shapes the renderer drew. The one exception is the contrast pass, which recolors unreadable labels.
+
+## Component overview
 
 ```
 src/
-  main.ts      - Plugin lifecycle, post-processor, MutationObservers, color application
-  themes.ts    - Color palettes (light/dark), CSS variable generation, theme CSS injection
-  styles.css   - Static CSS: layout, theme selectors with !important, zoom modal UI
-  zoom.ts      - Expand and export buttons, fullscreen overlay with pan/zoom
-  export.ts    - SVG serialization, PNG rasterization, save strategies, export menu
+  main.ts      - Plugin lifecycle, post-processor, observers, theme rule injection
+  themes.ts    - One table of CSS variable values per theme and mode; theme inks
+  styles.css   - Container frame, export button, dark-mode filter reset, print rule
   contrast.ts  - Measures each label against the shape behind it and repairs low contrast
-  settings.ts  - Settings tab UI (enable/disable, theme picker, export scale and folder)
-  types.ts     - TypeScript interfaces (PrettyMermaidSettings, ColorPalette), DOM marker names
+  zoom.ts      - The hover export button
+  export.ts    - SVG serialization, PNG rasterization, save strategies, export menu
+  settings.ts  - Settings tab (enable, theme, PNG scale, export folder)
+  types.ts     - Settings type and defaults
 ```
 
-## Styling Architecture: Two Layers
+## Theming
 
-### Layer 1: CSS Stylesheet (`styles.css` + `generateThemeCss`)
+`themes.ts` holds each theme (Classic, Monochrome) in light and dark mode as a table of values for:
 
-- `styles.css` is loaded by Obsidian as the plugin's stylesheet (always active)
-- `generateThemeCss()` injects a dynamic `<style>` tag into `<head>` with CSS custom properties
-- Both use `!important` to override Mermaid.js default SVG attributes
-- Scoped to `.pretty-mermaid-classic` / `.pretty-mermaid-monochrome` classes on the `.mermaid` container
-- Handles: base colors, edge styles, labels, notes, activations, dark theme variants
+| Variable | Used for |
+|---|---|
+| `--mermaid-background` | equals the container frame's background |
+| `--mermaid-surface`, `--mermaid-border-color` | default nodes; all share one surface color |
+| `--mermaid-surface-alt` | clusters and notes |
+| `--mermaid-text-color`, `--mermaid-line-color` | labels and edges |
+| `--mermaid-color-1` … `--mermaid-color-8` | series colors, as in pie charts and mindmaps |
+| `--font-mermaid` | diagram font (Helvetica Neue, Helvetica, Arial) |
 
-### Layer 2: Inline Styles (`applyMultiColorElements`)
+`generateThemeCss()` turns a table into one rule, `.mermaid.pretty-mermaid-<theme> { ... }`, injected as `<style id="pretty-mermaid-theme-<theme>">`. Obsidian hands the `--mermaid-*` values to the renderer, so a theme, mode or setting change applies without rendering the diagram again. Variables the theme does not set keep Obsidian's values.
 
-- Sets fill/stroke via `element.style.setProperty(prop, value, 'important')` on SVG elements
-- Applies a rotating color palette (8 colors) for visual variety across nodes
-- Inline `!important` is the **only** declaration that beats both Mermaid defaults
-  AND the plugin's own stylesheet `!important` rules — see Key Design Decision #4
-- Handles: flowchart nodes, sequence actors, class/state diagram elements, gantt tasks, clusters
+Author colors (`style`, `classDef`) are kept by the renderer: it writes them on the shapes themselves, while the variables only feed its defaults.
 
-### Why Both Layers?
+`styles.css` gives the container its frame (a border and background per theme and mode) and resets the `filter` of the diagram `<svg>` in dark mode, so an inversion filter from a theme cannot flip the palette.
 
-- CSS layer provides base theming and handles elements the JS doesn't target (edge labels, text, etc.)
-- Inline layer provides multi-color palette rotation that can't be done in pure CSS (color depends on element index)
+The source names no renderer markup: no Pele class names and no Mermaid.js selectors. A test enforces this.
 
-## Observer Architecture
+## Observers
 
-The plugin uses a unified observation strategy to handle Obsidian's async rendering:
+| Trigger | Action |
+|---|---|
+| Markdown post-processor | enhance the `.mermaid` containers in the rendered element |
+| Per-container `MutationObserver` | wait for the `<svg>` of a container that is not ready, then disconnect |
+| `MutationObserver` on `document.body` (child list) | catch containers and svgs added later; debounced 100 ms |
+| `MutationObserver` on `document.body` (`class`) | light/dark switch: remove and re-apply after 100 ms |
+| `active-leaf-change` | remove and re-apply after 200 ms |
 
-### 1. Per-Element SVG Observer (built into `enhanceMermaidDiagram`)
+A change in the settings tab also removes and re-applies. The class `pretty-mermaid-enhanced` keeps a container from being processed twice. Turning the plugin off or unloading it removes the classes, the theme rule and the contrast repairs, and unloading disconnects the observers.
 
-```
-enhanceMermaidDiagram(element)
-  --> if SVG not ready: observeUntilSvgReady(element)
-      --> attaches MutationObserver(childList, subtree) to the .mermaid container
-      --> uses data-pm-observing attribute to prevent duplicate observers
-      --> fires the instant SVG children appear
-      --> disconnects and calls enhanceMermaidDiagram again
-```
+## Label contrast pass
 
-**Why:** Any code path (post-processor, MutationObserver, active-leaf-change) that encounters
-an unready `.mermaid` container automatically sets up a per-element observer. This eliminates
-the gap where the global observer detects `.mermaid` but SVG isn't ready yet — instead of
-silently bailing, it watches that specific element until SVG appears.
-
-### 2. Global Body Observer (fallback)
-
-```
-MutationObserver on document.body (childList, subtree)
-  --> detects new .mermaid containers being added (dynamic content, live preview)
-  --> detects SVG injected into unenhanced .mermaid containers
-  --> debounced 100ms --> processMermaidDiagrams(document.body)
-```
-
-**Why:** Catches `.mermaid` elements created outside the post-processor path (e.g., Obsidian's live preview mode, dynamic content insertion).
-
-### 3. Theme Observer
-
-```
-MutationObserver on document.body (attributes: class)
-  --> detects Obsidian light/dark theme toggle
-  --> refreshAllMermaidDiagrams() re-applies with correct palette
-```
-
-### 4. Active Leaf Change
-
-```
-workspace.on('active-leaf-change')
-  --> 200ms delay --> refreshAllMermaidDiagrams()
-```
-
-**Why:** When switching between notes, previously rendered diagrams may need re-enhancement.
-
-## Enhancement Guard
-
-`element.hasClass('pretty-mermaid-enhanced')` prevents double-processing:
-
-- Set when `enhanceMermaidDiagram` completes successfully
-- Cleared by `refreshAllMermaidDiagrams` (theme change, leaf change, settings change)
-- `isSvgReady()` check ensures the guard is only set after SVG has rendered children
-
-## Zoom System
-
-```
-.mermaid container
-  |-- <svg> (Mermaid diagram)
-  |-- <button class="pretty-mermaid-expand-btn"> (added by plugin, visible on hover)
-
-Click expand button:
-  --> ZoomModal.open(element)
-  --> Clones current SVG (preserves all inline styles)
-  --> Creates fullscreen overlay appended to document.body
-  --> Overlay is OUTSIDE Obsidian's reading view (no Obsidian CSS interference)
-  --> Pan (mousedown+drag) and Zoom (scroll wheel, +/- buttons)
-  --> Close: click backdrop, Escape key, or X button
-```
-
-## Label Contrast Pass
-
-`enforceLabelContrast()` (`contrast.ts`) runs after the palette pass. It names no selectors: for each label it finds the shape actually rendered behind it, computes the WCAG contrast ratio, and repaints only labels below 4.5:1 with the theme's light or dark ink. This covers pairs no stylesheet can know in advance, such as a diagram that pins a Mermaid theme with `%%{init: {'theme':'dark'}}%%` inside a light vault. Author-styled elements are left alone. Fills it forces are marked `data-pm-contrast-fixed` so a later run measures from scratch.
+The renderer picks a readable label color on nodes the author filled. `enforceLabelContrast()` (`contrast.ts`) repairs the labels that are still unreadable, such as gantt task labels and pie percentages. It names no selectors: for each label it finds the filled shape behind it (or the frame), computes the WCAG contrast ratio and, below 4.5:1, repaints the label with the theme's light or dark ink, or black or white when neither ink reaches 4.5:1. A text color the author set is never repainted. Repaired labels are marked `data-pm-contrast-fixed`, so the next run measures from the original colors and the repairs can be removed.
 
 ## Export
 
 ```
-Hover export button / zoom view export button
+Export button (top-left of the diagram; the renderer's zoom controls are top-right)
   --> showExportMenu(): Export SVG, Export PNG 1x-4x, Save SVG as..., Save PNG as...
-  --> serializeStyledSvg(): clone the SVG, embed the theme CSS, fonts and computed label styles
+  --> serializeStyledSvg(): clone the SVG, replace every var(...) with its computed value,
+                            write the diagram font and per-label fonts
   --> svgToPngBlob(): for PNG, draw the SVG on a canvas at the chosen scale
   --> resolveSaveStrategy():
         mobile                      -> vault attachment folder (app.vault.createBinary)
-        desktop, "Save ... as"      -> native save dialog (showSaveFilePicker)
+        desktop, "Save ... as"      -> native save dialog (showSaveFilePicker), when available
         desktop, default            -> configured OS folder, or ~/Downloads (Node fs)
 ```
 
-File names are `<note name>-mermaid.<ext>`, with a numeric suffix when the file exists. The plugin stays `isDesktopOnly: false`: Node modules are reached through `window.require` only on the desktop path.
+File names are `<note name>-mermaid.<ext>`; saving to a folder adds a numeric suffix when the file exists. The plugin stays `isDesktopOnly: false`: Node modules are reached through `window.require` only on desktop.
 
-## PDF Export
+Zooming and panning are done by Obsidian; the plugin has no zoom view.
+
+## PDF export
 
 A `@media print` rule in `styles.css` caps a diagram's height to one page. Without it, a tall diagram is stretched to page width, no longer fits, and is pushed to the next page, leaving a blank bordered page before it.
 
-## Key Design Decisions
-
-1. **Author styles are detected by priority, not presence** — Mermaid.js writes plain inline styles of its own on many elements, so the presence of an inline color proves nothing. It marks an author's `style` / `classDef` colors `!important` so they beat its theme stylesheet, and that priority is the discriminator. `markUserStyledElements()` tags those elements (and their nearest node, cluster, class or state group) with `data-pm-user-styled`, once per rendered SVG, and the palette pass skips them. Mermaid does not document this behavior; `tests/specs/mermaid-directive-contract.spec.js` renders Mermaid without the plugin and fails if an upgrade changes it. Mermaid 13.0.0 does change it, which is why the test pages pin 12.4.1.
-
-2. **No viewBox manipulation** — Previously `expandSvgViewBox` added margin to the SVG viewBox, but this shrinks the diagram (larger viewBox in same pixel space = smaller content). The CSS `overflow: visible` handles clipping instead.
-
-3. **MutationObserver over polling** — Per-element observers fire the instant the SVG appears, eliminating the delay of setTimeout-based polling.
-
-4. **Inline `!important` for palette colors** — The plugin's own `styles.css` and
-   `generateThemeCss()` emit base-color rules with `!important` (e.g.
-   `.pretty-mermaid-classic .node rect { fill: #ECECFF !important; }`). A
-   stylesheet `!important` declaration beats a *plain* inline style, so the JS
-   palette has to use `style.setProperty(prop, value, 'important')` to win.
-   Without this, all nodes render with the uniform CSS color in-note and the
-   palette is only visible in the cloned-SVG zoom modal (which escapes
-   `.pretty-mermaid-*` scope).
-
-5. **Observer built into `enhanceMermaidDiagram`** — Previously, per-element observers were only set up from the post-processor path. The global MutationObserver would detect `.mermaid` containers but silently bail if SVG wasn't ready, with no retry. Now `enhanceMermaidDiagram` itself calls `observeUntilSvgReady` when SVG isn't ready, so every code path gets automatic retry.
-
-6. **Neutralize Obsidian's dark-mode SVG filter** — Obsidian applies
-   `filter: invert(100%) hue-rotate(180deg) saturate(1.25)` to `.mermaid > svg`
-   in dark themes. Since the plugin manages its own dark palette via
-   `themes.ts`, the inversion would render colors wrong. `styles.css` resets
-   `filter: none !important` on `.theme-dark .pretty-mermaid-enhanced > svg`.
-
-## E2E Testing Architecture
+## Tests
 
 ```
 tests/e2e/
-  build-test-bundle.mjs  — esbuild script: bundles src/main.ts with obsidian-shim.js
-  obsidian-shim.js       — compile-time replacement for `require('obsidian')`
-  obsidian-mock.js       — runtime mock: adds addClass/hasClass/removeClass to HTMLElement
-  test-page.html         — Obsidian lifecycle simulator with controllable timing
-  test-server.js         — serves test-page.html + plugin-bundle.js + styles.css
-  plugin-bundle.js       — (generated) actual plugin code with Obsidian mock
+  build-test-bundle.mjs     - bundles src/main.ts (with obsidian-shim.js) and pele
+  obsidian-shim.js          - build-time replacement for require('obsidian')
+  obsidian-mock.js          - adds addClass/hasClass/removeClass to HTMLElement
+  obsidian-mermaid-vars.css - Obsidian 1.16.2's mapping from --mermaid-* to --pele-*,
+                              with stand-in values for Obsidian's theme
+  pele-page.html            - Obsidian lifecycle simulator (needs <meta charset="utf-8">)
+  test-server.js            - serves the page at /pele on port 3002
+  plugin-bundle.js, pele-bundle.js - generated
+tests/specs/
+  pele-helpers.js           - page URL and shared helpers
+  pele-contract.spec.js     - canary: --mermaid-* variables still reach Pele
+  pele-theme.spec.js        - theme values, author colors, on/off and mode switches, src markup ban
+  pele-contrast.spec.js     - label repairs and a readability matrix over diagram types
+  e2e-plugin.spec.js        - lifecycle and render timing
+  export.spec.js            - export, save strategies, export button
+  pdf-export.spec.js        - print height cap
 ```
 
-### How it works
-
-1. `build-test-bundle.mjs` uses esbuild to bundle `src/main.ts` as an IIFE, replacing `require('obsidian')` with `obsidian-shim.js` (exports mock Plugin, PluginSettingTab, Setting classes)
-2. `test-page.html` loads the bundle and provides test harness functions:
-   - `__initPlugin()` — instantiates the actual plugin class, calls `onload()`
-   - `__injectDiagram(code, {mermaidDivDelay, svgRenderDelay})` — simulates Obsidian's 3-phase render:
-     - Phase 1: create code block container, fire post-processors (no `.mermaid` yet)
-     - Phase 2: after delay, create `.mermaid` div, fire post-processors again
-     - Phase 3: after delay, Mermaid.js renders SVG into the container
-   - `__injectPreExistingDiagram(code, svgDelay)` — `.mermaid` exists, SVG renders later
-   - `__triggerLeafChange()` — fires `active-leaf-change` workspace event
-   - `__unloadPlugin()` — calls `onunload()` for cleanup testing
-3. Playwright tests control timing via delay parameters, then assert:
-   - `.pretty-mermaid-enhanced` class appears (plugin detected and styled)
-   - Inline `style.fill`/`style.stroke` are set on SVG elements
-   - `data-pm-user-styled` appears only on elements the author styled
-   - ViewBox is not modified
-   - Expand button is present
-   - Multiple diagrams and slow renders are handled
-
-The test pages load `mermaid@12.4.1` from a CDN. The version is pinned on purpose: an unpinned "latest" changed behavior under the suite once already.
+The tests render with the npm package `pele` 1.13.0, a dev dependency used only by tests. The harness is not Obsidian itself, so a change in Obsidian's variable mapping does not show up in it until the copied rule is updated.
 
 ### Running tests
 
 ```bash
-mise run test                                  # all Playwright tests
-mise run typecheck                             # tsc -noEmit static analysis
-mise run ci                                    # typecheck + build + test pipeline
-npx playwright test tests/specs/e2e-plugin     # E2E spec only
-npx playwright test tests/specs/e2e-css-override  # CSS-specificity regression
+mise run test          # all Playwright tests
+mise run typecheck     # tsc -noEmit
+mise run ci            # typecheck + build + tests
+npx playwright test --config tests/playwright.config.ts tests/specs/pele-theme.spec.js
 ```

@@ -1,8 +1,8 @@
 {
 	"id": "ct-pretty-mermaid",
 	"name": "CT Pretty Mermaid",
-	"version": "1.1.0",
-	"minAppVersion": "0.15.0",
+	"version": "2.0.0",
+	"minAppVersion": "1.15.0",
 	"description": "Make your Mermaid diagrams actually pretty. Enhances Obsidian's default Mermaid rendering with better styling, colors, and smooth appearance.",
 	"author": "Cuong Tran (fork of Pretty Mermaid by Calvin Ku)",
 	"authorUrl": "https://github.com/cuongtransc/ct-obsidian-pretty-mermaid",

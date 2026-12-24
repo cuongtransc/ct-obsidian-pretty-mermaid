@@ -9,6 +9,7 @@ Pretty Mermaid is a project focused on enhancing Mermaid diagram styling for Obs
 ## Current State
 
 An Obsidian plugin (id `ct-pretty-mermaid`), a fork of Calvin Ku's Pretty Mermaid:
+- Diagrams are drawn by Obsidian's own renderer, Pele (Obsidian 1.15+), and themed through `--mermaid-*` CSS variables
 - `src/`: plugin source (TypeScript); `scripts/esbuild.config.mjs` bundles it into `dist/`
 - `tests/`: Playwright suite; tasks are in `mise.toml` (`mise run ci:fast`, `mise run ci`)
 - `manifest.json`, `versions.json`: Obsidian plugin metadata; a tag equal to the manifest version triggers `.github/workflows/release.yml`, which publishes the files BRAT installs

@@ -1,4 +1,5 @@
 ## ADDED Requirements
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the multi-color palette selection requirement (`applyMultiColorActors`) no longer applies; the theme observer and dark palettes remain.
 
 ### Requirement: Plugin observes Obsidian theme changes
 The plugin SHALL set up a MutationObserver on `document.body` watching for `class` attribute changes to detect when Obsidian switches between light and dark mode.

@@ -1,4 +1,5 @@
 ## ADDED Requirements
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the plugin no longer colors individual elements, so default nodes share one surface color and there is no Redux theme.
 
 ### Requirement: Each theme defines an 8-color palette
 Each theme SHALL define a static array of 8 `[fill, stroke]` color pairs for multi-color element cycling, plus a corresponding dark mode palette.
