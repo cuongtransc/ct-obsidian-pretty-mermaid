@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
 <html>
 <head>
     <title>Pretty Mermaid - Color Override Test</title>
-    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"></script>
     <link rel="stylesheet" href="/styles.css">
     <style>
         body { font-family: Arial, sans-serif; margin: 20px; }
@@ -180,6 +180,6 @@ graph TB
   }
 });
 
-server.listen(3001, () => {
+server.listen(3001, 'localhost', () => {
   console.log('Color override test server at http://localhost:3001');
 });
