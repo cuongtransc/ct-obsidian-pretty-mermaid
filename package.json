@@ -20,7 +20,7 @@
 	"devDependencies": {
 		"@playwright/test": "^1.54.1",
 		"@types/node": "^16.11.6",
-		"builtin-modules": "3.3.0",
+		"builtin-modules": "5.5.0",
 		"esbuild": "^0.28.0",
 		"obsidian": "1.14.4",
 		"tslib": "2.4.0",
