@@ -4,7 +4,7 @@ Makes Mermaid diagrams in Obsidian easier to read: a consistent color palette in
 
 ![version](https://img.shields.io/badge/version-1.1.0-blue.svg) ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-purple.svg) ![MIT License](https://img.shields.io/badge/license-MIT-green.svg)
 
-This is a fork of [Pretty Mermaid](https://github.com/calvinku/pretty-mermaid) by Calvin Ku, published under the plugin id `ct-pretty-mermaid`.
+This is a fork of [Pretty Mermaid](https://github.com/savourylie/obsidian-pretty-mermaid) by Calvin Ku, published under the plugin id `ct-pretty-mermaid`.
 
 ## Features
 
@@ -118,7 +118,7 @@ MIT, see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- Fork of [Pretty Mermaid](https://github.com/calvinku/pretty-mermaid), created by [Calvin Ku](https://github.com/calvinku) & [Claude](https://claude.ai)
+- Fork of [Pretty Mermaid](https://github.com/savourylie/obsidian-pretty-mermaid), created by Calvin Ku & [Claude](https://claude.ai)
 - Built for the [Obsidian](https://obsidian.md) community, on top of [Mermaid](https://mermaid.js.org)
 
 ## Support

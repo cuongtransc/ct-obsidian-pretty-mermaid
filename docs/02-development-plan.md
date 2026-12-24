@@ -223,7 +223,6 @@ Direct Playwright invocations remain available for targeted spec filters:
 
 ```bash
 npx playwright test                                      # all specs
-npx playwright test --grep visual                        # visual regression
 npx playwright test tests/specs/e2e-css-override         # CSS regression
 npx playwright test --update-snapshots                   # refresh baselines
 ```
