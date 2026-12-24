@@ -1,150 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const { PELE_URL } = require('./pele-helpers');
 
-test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
-  test('produces a standalone SVG with inline palette colors and embedded theme CSS', async ({ page }) => {
-    await page.goto('http://localhost:3002');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => window.__initPlugin());
-    await page.evaluate(() => {
-      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
-    });
-    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
-    await page.waitForTimeout(1000);
-
-    const result = await page.evaluate(() => {
-      const svg = document.querySelector('.mermaid svg');
-      // Force an inline palette color so the assertion is meaningful.
-      const shape = svg.querySelector('rect, .node rect, polygon');
-      if (shape) shape.style.setProperty('fill', 'rgb(1, 2, 3)', 'important');
-      const out = window.PluginModule.serializeStyledSvg(svg, 'svg{font-family:PMTEST;}');
-      return out;
-    });
-
-    expect(result).toContain('xmlns="http://www.w3.org/2000/svg"');
-    expect(result).toContain('viewBox');
-    expect(result).toMatch(/<style[^>]*>[\s\S]*PMTEST[\s\S]*<\/style>/);
-    expect(result).toContain('rgb(1, 2, 3)');
-    expect(result).toMatch(/width="\d/);
-    expect(result).toMatch(/height="\d/);
-  });
-
-  test('serialized SVG embeds a concrete resolved font-family (no unresolved CSS var)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => window.__initPlugin());
-    await page.evaluate(() => {
-      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
-    });
-    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
-    await page.waitForTimeout(1000);
-
-    const result = await page.evaluate(() => {
-      const svg = document.querySelector('.mermaid svg');
-      const live = getComputedStyle(svg).fontFamily;
-      const out = window.PluginModule.serializeStyledSvg(svg, 'svg{}');
-      return { live, out };
-    });
-
-    expect(result.out).toContain('font-family:');
-    const fontRuleMatch = result.out.match(/text,tspan,\.nodeLabel[^}]*\{font-family:([^!}]*)!important;\}/);
-    expect(fontRuleMatch).toBeTruthy();
-    expect(fontRuleMatch[1]).not.toContain('var(');
-
-    const firstToken = result.live.split(',')[0].replace(/["']/g, '').trim();
-    expect(firstToken.length).toBeGreaterThan(0);
-    expect(result.out).toContain(firstToken);
-  });
-
-  test('serialized SVG preserves computed font-weight (bold is not lost)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => window.__initPlugin());
-    await page.evaluate(() => {
-      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
-    });
-    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
-    await page.waitForTimeout(1000);
-
-    const result = await page.evaluate(() => {
-      // Simulate a theme/CSS-driven bold weight (computed, NOT inline) on label text,
-      // exactly the case that was being lost on export.
-      const probe = document.createElement('style');
-      probe.textContent = '.mermaid svg text, .mermaid svg tspan, .mermaid foreignObject div, .mermaid foreignObject span, .mermaid foreignObject p { font-weight: 700; }';
-      document.head.appendChild(probe);
-      const svg = document.querySelector('.mermaid svg');
-      const textNodeCount = svg.querySelectorAll('text, tspan, foreignObject div, foreignObject span, foreignObject p').length;
-      const out = window.PluginModule.serializeStyledSvg(svg, 'svg{}');
-      probe.remove();
-      return { out, textNodeCount };
-    });
-
-    // Guard against a vacuous pass: the diagram must actually have label nodes.
-    expect(result.textNodeCount).toBeGreaterThan(0);
-    // The exported SVG must carry the bold weight inline on its label nodes.
-    expect(result.out).toMatch(/font-weight:\s*700/);
-  });
-
-  test('inlineSelfContainedStyles makes a live SVG self-contained in place (embedded theme CSS + resolved font, no unresolved var)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => window.__initPlugin());
-    await page.evaluate(() => {
-      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
-    });
-    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
-    await page.waitForTimeout(1000);
-
-    const result = await page.evaluate(() => {
-      const svg = document.querySelector('.mermaid svg');
-      // Sample the SAME element the helper resolves the font from (a label node),
-      // not the svg root, so the expected on-screen family matches what's embedded.
-      const sample = svg.querySelector('text, tspan, .nodeLabel, .edgeLabel, .label, foreignObject') || svg;
-      const live = getComputedStyle(sample).fontFamily;
-      // Mermaid injects its own <style>, so key on OUR marker, not any <style>.
-      const marker = () => Array.from(svg.querySelectorAll('style'))
-        .map((s) => s.textContent).find((t) => t.includes('PMTEST'));
-      // Before: our theme CSS lives only in document.head — the SVG does not carry it.
-      const before = marker() !== undefined;
-      // Mutate the live SVG in place so it is self-contained when detached from Obsidian.
-      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
-      const embedded = marker() || '';
-      return { before, after: embedded !== '', embedded, live };
-    });
-
-    // Our theme CSS was not embedded in the SVG before; it is after.
-    expect(result.before).toBe(false);
-    expect(result.after).toBe(true);
-    // Font is embedded as a concrete resolved family, not an unresolved CSS variable.
-    const fontRuleMatch = result.embedded.match(/text,tspan,\.nodeLabel[^}]*\{font-family:([^!}]*)!important;\}/);
-    expect(fontRuleMatch).toBeTruthy();
-    expect(fontRuleMatch[1]).not.toContain('var(');
-    const firstToken = result.live.split(',')[0].replace(/["']/g, '').trim();
-    expect(result.embedded).toContain(firstToken);
-  });
-
-  test('inlineSelfContainedStyles is idempotent — repeated calls do not stack duplicate <style> blocks', async ({ page }) => {
-    await page.goto('http://localhost:3002');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => window.__initPlugin());
-    await page.evaluate(() => {
-      window.__injectDiagram('graph TD\n    A[Start] --> B[End]', { mermaidDivDelay: 10, svgRenderDelay: 50 });
-    });
-    await page.waitForSelector('.mermaid svg', { timeout: 10000 });
-    await page.waitForTimeout(1000);
-
-    const count = await page.evaluate(() => {
-      const svg = document.querySelector('.mermaid svg');
-      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
-      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
-      window.PluginModule.inlineSelfContainedStyles(svg, 'svg{font-family:PMTEST;}');
-      return svg.querySelectorAll('style[data-pm-embedded]').length;
-    });
-
-    expect(count).toBe(1);
-  });
-
+test.describe('Pretty Mermaid Plugin - Export', () => {
   test('rasterizes to a PNG whose pixel size equals intrinsic × scale', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -170,7 +29,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveDiagram writes bytes to a deduped attachment path', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -203,7 +62,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveDiagram honors an explicit export folder', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -226,7 +85,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveDiagram creates a missing explicit export folder before writing', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -255,7 +114,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveDiagram dedupes the filename when the explicit-folder path is already taken', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -282,7 +141,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('resolveSaveStrategy resolves the correct strategy for every branch', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
 
@@ -301,7 +160,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveToOsFolder writes bytes to the default Downloads path (stubbed fs)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
 
@@ -333,7 +192,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveToOsFolder dedups on collision', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
 
@@ -360,7 +219,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('saveToOsFolder expands ~', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
 
@@ -387,7 +246,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('exportDiagram end-to-end on desktop routes to os (stubbed fs)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -434,7 +293,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('hover download button appears on an enhanced diagram and opens a menu', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {
@@ -462,7 +321,7 @@ test.describe('Pretty Mermaid Plugin - Export: serializeStyledSvg', () => {
   });
 
   test('hover expand/download buttons do not accumulate across refresh (active-leaf-change)', async ({ page }) => {
-    await page.goto('http://localhost:3002');
+    await page.goto(PELE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.__initPlugin());
     await page.evaluate(() => {

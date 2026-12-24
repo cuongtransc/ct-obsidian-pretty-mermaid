@@ -7,10 +7,6 @@ const rootDir = path.resolve(e2eDir, '..', '..');
 
 const server = http.createServer((req, res) => {
   const routes = {
-    '/': () => {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end(fs.readFileSync(path.join(e2eDir, 'test-page.html')));
-    },
     '/plugin-bundle.js': () => {
       res.writeHead(200, { 'Content-Type': 'application/javascript' });
       res.end(fs.readFileSync(path.join(e2eDir, 'plugin-bundle.js')));

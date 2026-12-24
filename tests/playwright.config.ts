@@ -3,14 +3,14 @@ import path from 'path';
 
 const root = path.resolve(__dirname, '..');
 
-// One fixture server per port for the whole run, owned by Playwright: started
+// One fixture server for the whole run, owned by Playwright: started
 // before any worker, stopped after the last test. Specs must not spawn or kill
 // servers themselves: with fullyParallel, a spec file's afterAll ran while other
 // workers were still using the server it had started (ERR_CONNECTION_REFUSED).
-const fixtureServer = (command: string, port: number) => ({
+const fixtureServer = (command: string, url: string) => ({
   command,
   cwd: root,
-  url: `http://localhost:${port}`,
+  url,
   reuseExistingServer: false,
   timeout: 60 * 1000,
 });
@@ -28,10 +28,7 @@ export default defineConfig({
   reporter: 'html',
   webServer: [
     // Test bundle (src + Obsidian mock) is built once, before the server serves it.
-    fixtureServer('node tests/e2e/build-test-bundle.mjs && node tests/e2e/test-server.js', 3002),
-    fixtureServer('node tests/test-server-color.js', 3001),
-    // Serves dist/main.js: run `mise run build` first (`mise run ci` does).
-    fixtureServer('node tests/test-server.js', 3000),
+    fixtureServer('node tests/e2e/build-test-bundle.mjs && node tests/e2e/test-server.js', 'http://localhost:3002/pele'),
   ],
   use: {
     trace: 'on-first-retry',

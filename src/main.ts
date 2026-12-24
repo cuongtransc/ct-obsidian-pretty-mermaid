@@ -1,14 +1,11 @@
 import { Plugin } from 'obsidian';
 import {
 	PrettyMermaidSettings,
-	ColorPalette,
 	DEFAULT_SETTINGS,
 	VALID_THEMES,
-	USER_STYLED_ATTR,
-	USER_SCAN_ATTR,
 } from './types';
-import { getActivePalette, generateThemeCss, THEME_INKS } from './themes';
-import { enforceLabelContrast } from './contrast';
+import { generateThemeCss, THEME_INKS } from './themes';
+import { enforceLabelContrast, hasAuthorColor } from './contrast';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
@@ -124,52 +121,13 @@ export default class PrettyMermaidPlugin extends Plugin {
 			return;
 		}
 
-		this.markUserStyledElements(element);
 		element.addClass('pretty-mermaid-enhanced');
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
 		this.applyMermaidTheme();
-		this.applyMultiColorElements(element);
-		this.fixLabelClipping(element);
-		// Last, and deliberately so: it grades the finished picture, including
-		// every repaint the two passes above just made.
-		enforceLabelContrast(element, THEME_INKS[this.settings.theme], (el) => this.isUserStyled(el));
+		// After the theme rule, so it grades the colors actually on screen.
+		enforceLabelContrast(element, THEME_INKS[this.settings.theme], hasAuthorColor);
 		this.zoomModal.addExpandButton(element);
 		this.zoomModal.addExportButton(element, () => this.buildExportContext());
-	}
-
-	/**
-	 * Mermaid sizes each label's <foreignObject> to fit its text measured in
-	 * Mermaid's own font at normal weight. The plugin then restyles that text with a
-	 * wider font (and bold titles), so it renders past the fixed foreignObject width
-	 * and gets clipped — a foreignObject clips its content regardless of CSS
-	 * `overflow`, so the container itself must grow. Widen each foreignObject to fit
-	 * its rendered content and shift it left by half the delta to keep it centered.
-	 * Only ever grows, so re-running on refresh is idempotent.
-	 */
-	private fixLabelClipping(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		svg.querySelectorAll('foreignObject').forEach((fo) => {
-			const inner = fo.firstElementChild as HTMLElement | null;
-			if (!inner) return;
-
-			const foreignObject = fo as SVGForeignObjectElement;
-			const current = foreignObject.width.baseVal.value;
-			const content = inner.scrollWidth;
-			if (current <= 0 || content <= current) return;
-
-			// Grow the foreignObject only, not the enclosing node rect. Mermaid's rect
-			// padding absorbs the small font-substitution overflow in practice; in the
-			// rare case the overflow exceeds that padding the text overhangs the fill by
-			// a few px — still far better than mid-word clipping, and resizing the rect
-			// risks colliding with neighbours in the already-fixed layout.
-			const newWidth = content + 4;
-			const delta = newWidth - current;
-			const x = foreignObject.x.baseVal.value;
-			foreignObject.setAttribute('width', String(newWidth));
-			foreignObject.setAttribute('x', String(x - delta / 2));
-		});
 	}
 
 	private buildExportContext(): import('./export').ExportContext {
@@ -182,56 +140,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 			folder: this.settings.exportFolder,
 			baseName: `${base}-mermaid`,
 		};
-	}
-
-	/**
-	 * Tag elements whose colors come from a diagram-author `style` / `classDef`
-	 * directive, so the palette pass leaves them alone.
-	 *
-	 * An author directive lands inline as `fill`/`stroke` on the shape and `color`
-	 * on the label. The plugin can repaint the shape but not the label — Mermaid
-	 * scopes the label color behind an id selector — so recoloring half the pair
-	 * leaves white label text on a pastel fill. A node counts as user-styled if
-	 * either half of the pair is.
-	 *
-	 * Presence of an inline value is NOT enough to identify one: Mermaid writes
-	 * plain inline defaults of its own (`stroke` on `g.actor-man`, `fill: none`
-	 * on `.messageLine0`). It marks author directives `!important` so they beat
-	 * its own theme stylesheet, and that priority is the discriminator. Reading
-	 * mere presence is what made an earlier attempt at this tag every diagram.
-	 */
-	private markUserStyledElements(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		// Scan once per rendered SVG. After the palette pass has run, the plugin's
-		// own inline fills look exactly like author ones, so re-scanning on a
-		// refresh (theme switch, dark-mode toggle) would freeze every node at its
-		// current color. Marks therefore survive removePrettyMermaidStyles(); a
-		// genuine Mermaid re-render replaces the SVG and gets a fresh scan.
-		if (svg.hasAttribute(USER_SCAN_ATTR)) return;
-		svg.setAttribute(USER_SCAN_ATTR, '');
-
-		svg.querySelectorAll('[style]').forEach((el) => {
-			const style = (el as HTMLElement).style;
-			const authored = (prop: string) => style.getPropertyPriority(prop) === 'important';
-			if (authored('fill') || authored('stroke') || authored('color')) {
-				el.setAttribute(USER_STYLED_ATTR, '');
-			}
-		});
-
-		// Promote each mark to its NEAREST enclosing group only. Asking a group
-		// whether it *contains* a mark would let one styled node inside a subgraph
-		// mark the whole cluster and strip its palette background.
-		svg.querySelectorAll(`[${USER_STYLED_ATTR}]`).forEach((el) => {
-			const group = el.closest('.node, .cluster, .classGroup, .statediagram-state');
-			if (group) group.setAttribute(USER_STYLED_ATTR, '');
-		});
-	}
-
-	/** True when the element, or the node/cluster containing it, is author-styled. */
-	private isUserStyled(el: Element): boolean {
-		return el.closest(`[${USER_STYLED_ATTR}]`) !== null;
 	}
 
 	private observeUntilSvgReady(element: HTMLElement) {
@@ -260,80 +168,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 		}
 
 		styleElement.textContent = generateThemeCss(this.settings.theme);
-	}
-
-	private applyMultiColorElements(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		const palette = getActivePalette(this.settings.theme);
-
-		this.colorElements(svg, 'rect.actor', palette, true);
-
-		const actorLines = svg.querySelectorAll('line.actor-line');
-		actorLines.forEach((line, index) => {
-			if (this.isUserStyled(line)) return;
-			const colorIndex = index % palette.length;
-			const [, stroke] = palette[colorIndex];
-			(line as SVGLineElement).style.setProperty('stroke', stroke, 'important');
-			(line as SVGLineElement).style.setProperty('stroke-width', '1.5px', 'important');
-			(line as SVGLineElement).style.setProperty('stroke-dasharray', '4,4', 'important');
-		});
-
-		this.colorFlowchartNodes(svg, palette);
-		this.colorElements(svg, '.classGroup rect', palette, false);
-		this.colorElements(svg, '.statediagram-state rect', palette, false);
-		this.colorGanttTasks(svg, palette);
-		this.colorElements(svg, '.cluster rect', palette, false);
-	}
-
-	private colorElements(
-		svg: SVGElement | Element,
-		selector: string,
-		palette: ColorPalette,
-		hasTopBottom: boolean
-	) {
-		const elements = svg.querySelectorAll(selector);
-		if (elements.length === 0) return;
-
-		const count = hasTopBottom ? Math.ceil(elements.length / 2) : elements.length;
-
-		elements.forEach((el, index) => {
-			if (this.isUserStyled(el)) return;
-			const itemIndex = hasTopBottom ? (index % count) : index;
-			const colorIndex = itemIndex % palette.length;
-			const [fill, stroke] = palette[colorIndex];
-			const svgEl = el as SVGElement;
-			svgEl.style.setProperty('fill', fill, 'important');
-			svgEl.style.setProperty('stroke', stroke, 'important');
-		});
-	}
-
-	private colorFlowchartNodes(svg: SVGElement | Element, palette: ColorPalette) {
-		const nodes = svg.querySelectorAll('.node');
-		nodes.forEach((node, index) => {
-			if (this.isUserStyled(node)) return;
-			const colorIndex = index % palette.length;
-			const [fill, stroke] = palette[colorIndex];
-			const shapes = node.querySelectorAll('rect, circle, ellipse, polygon');
-			shapes.forEach((shape) => {
-				(shape as SVGElement).style.setProperty('fill', fill, 'important');
-				(shape as SVGElement).style.setProperty('stroke', stroke, 'important');
-			});
-		});
-	}
-
-	private colorGanttTasks(svg: SVGElement | Element, palette: ColorPalette) {
-		for (let i = 0; i <= 11; i++) {
-			const tasks = svg.querySelectorAll(`.task${i}`);
-			tasks.forEach((task) => {
-				if (this.isUserStyled(task)) return;
-				const colorIndex = i % palette.length;
-				const [fill, stroke] = palette[colorIndex];
-				(task as SVGElement).style.setProperty('fill', fill, 'important');
-				(task as SVGElement).style.setProperty('stroke', stroke, 'important');
-			});
-		}
 	}
 
 	private removePrettyMermaidStyles() {

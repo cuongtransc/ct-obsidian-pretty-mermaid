@@ -34,8 +34,8 @@ interface Backdrop {
 
 interface Carrier {
 	el: Element;
-	/** SVG glyphs take `fill`; an HTML label inside a foreignObject takes `color`. */
-	prop: 'fill' | 'color';
+	/** SVG glyphs take `fill`. */
+	prop: 'fill';
 }
 
 export function parseColor(value: string | null | undefined): Rgb | null {
@@ -93,10 +93,6 @@ function collectCarriers(svg: SVGElement): Carrier[] {
 		if (tspans.length) tspans.forEach((t) => out.push({ el: t, prop: 'fill' }));
 		else out.push({ el: textEl, prop: 'fill' });
 	});
-	svg.querySelectorAll('foreignObject *').forEach((el) => {
-		if (el.childElementCount > 0) return;
-		out.push({ el, prop: 'color' });
-	});
 	return out;
 }
 
@@ -126,6 +122,11 @@ function pickInk(candidates: Rgb[], bg: Rgb): { ink: Rgb; ratio: number } {
 		if (ratio > best.ratio) best = { ink, ratio };
 	}
 	return best;
+}
+
+/** Whether the diagram author chose this label's color. None is detected yet. */
+export function hasAuthorColor(el: Element): boolean {
+	return false;
 }
 
 /**
