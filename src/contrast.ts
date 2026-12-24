@@ -24,14 +24,10 @@ type Rgb = [number, number, number];
 interface Backdrop {
 	el: Element;
 	color: Rgb;
+	/** 0–1: how much of `color` covers what is behind the shape. */
+	alpha: number;
 	box: DOMRect;
 	area: number;
-}
-
-interface Carrier {
-	el: Element;
-	/** SVG glyphs take `fill`. */
-	prop: 'fill';
 }
 
 export function parseColor(value: string | null | undefined): Rgb | null {
@@ -46,6 +42,12 @@ export function parseColor(value: string | null | undefined): Rgb | null {
 	if (!hex) return null;
 	const h = hex[1].length === 3 ? hex[1].replace(/./g, (c) => c + c) : hex[1];
 	return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+/** The alpha channel of a computed color; 1 when it has none. */
+function colorAlpha(value: string): number {
+	const alpha = /rgba\(.*[,/]\s*([\d.]+)\s*\)/.exec(value);
+	return alpha ? Number(alpha[1]) : 1;
 }
 
 function relativeLuminance([r, g, b]: Rgb): number {
@@ -63,16 +65,28 @@ export function contrastRatio(fg: Rgb, bg: Rgb): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Product of `opacity` from `el` up to and including `svg`. */
+function groupOpacity(el: Element, svg: SVGElement): number {
+	let opacity = 1;
+	for (let node: Element | null = el; node; node = node === svg ? null : node.parentElement) {
+		opacity *= Number(getComputedStyle(node).opacity);
+	}
+	return opacity;
+}
+
 /** Every filled shape that could sit behind a label, with its on-screen box. */
 function collectBackdrops(svg: SVGElement): Backdrop[] {
 	const out: Backdrop[] = [];
 	svg.querySelectorAll('rect, circle, ellipse, polygon, path').forEach((el) => {
 		if (!BACKDROP_TAGS.has(el.tagName.toLowerCase())) return;
-		const color = parseColor(getComputedStyle(el).fill);
+		const { fill, fillOpacity } = getComputedStyle(el);
+		const color = parseColor(fill);
 		if (!color) return;
+		const alpha = colorAlpha(fill) * Number(fillOpacity) * groupOpacity(el, svg);
+		if (alpha <= 0) return;
 		const box = el.getBoundingClientRect();
 		if (box.width <= 0 || box.height <= 0) return;
-		out.push({ el, color, box, area: box.width * box.height });
+		out.push({ el, color, alpha, box, area: box.width * box.height });
 	});
 	return out;
 }
@@ -82,32 +96,36 @@ function collectBackdrops(svg: SVGElement): Backdrop[] {
  * <text>, so when one is present the <text> is not what the reader sees — which
  * is precisely how white note text survived on a repainted yellow note box.
  */
-function collectCarriers(svg: SVGElement): Carrier[] {
-	const out: Carrier[] = [];
+function collectCarriers(svg: SVGElement): Element[] {
+	const out: Element[] = [];
 	svg.querySelectorAll('text').forEach((textEl) => {
 		const tspans = textEl.querySelectorAll('tspan');
-		if (tspans.length) tspans.forEach((t) => out.push({ el: t, prop: 'fill' }));
-		else out.push({ el: textEl, prop: 'fill' });
+		if (tspans.length) out.push(...Array.from(tspans));
+		else out.push(textEl);
 	});
 	return out;
 }
 
 /**
- * Innermost filled shape containing the glyph's center. Innermost matters: a
- * node rect and the cluster rect around it both contain the label, and the node
- * is what the text sits on.
+ * The color a reader sees behind the glyph's center: every filled shape that
+ * contains it, painted over `base` from the largest to the smallest. Smallest
+ * last matters: a node rect and the cluster rect around it both contain the
+ * label, and the node is what the text sits on. A translucent shape only tints
+ * what is behind it. Null when nothing opaque lies behind the glyph.
  */
-function backdropFor(carrier: Element, box: DOMRect, backdrops: Backdrop[]): Rgb | null {
+function backdropFor(carrier: Element, box: DOMRect, backdrops: Backdrop[], base: Rgb | null): Rgb | null {
 	const cx = box.left + box.width / 2;
 	const cy = box.top + box.height / 2;
-	let best: Backdrop | null = null;
-	for (const candidate of backdrops) {
-		if (candidate.el === carrier || candidate.el.contains(carrier)) continue;
-		if (cx < candidate.box.left || cx > candidate.box.right) continue;
-		if (cy < candidate.box.top || cy > candidate.box.bottom) continue;
-		if (!best || candidate.area < best.area) best = candidate;
+	const behind = backdrops
+		.filter((b) => b.el !== carrier && !b.el.contains(carrier))
+		.filter((b) => cx >= b.box.left && cx <= b.box.right && cy >= b.box.top && cy <= b.box.bottom)
+		.sort((a, b) => b.area - a.area);
+	let seen = base;
+	for (const { color, alpha } of behind) {
+		if (alpha >= 1) seen = color;
+		else if (seen) seen = seen.map((under, i) => under + (color[i] - under) * alpha) as Rgb;
 	}
-	return best ? best.color : null;
+	return seen;
 }
 
 /** The candidate that reads best against this backdrop. */
@@ -139,7 +157,6 @@ export function hasAuthorColor(el: Element): boolean {
 export function clearContrastRepairs(container: HTMLElement): void {
 	container.querySelectorAll(`[${FIXED_ATTR}]`).forEach((el) => {
 		(el as HTMLElement).style.removeProperty('fill');
-		(el as HTMLElement).style.removeProperty('color');
 		el.removeAttribute(FIXED_ATTR);
 	});
 }
@@ -183,17 +200,17 @@ export function enforceLabelContrast(
 	const backdrops = collectBackdrops(svg as SVGElement);
 	const containerBg = parseColor(getComputedStyle(container).backgroundColor);
 
-	collectCarriers(svg as SVGElement).forEach(({ el, prop }) => {
+	collectCarriers(svg as SVGElement).forEach((el) => {
 		if (!(el.textContent || '').trim()) return;
 		if (isUserStyled(el)) return;
 
 		const box = el.getBoundingClientRect();
 		if (box.width <= 0 || box.height <= 0) return;
 
-		const fg = parseColor(getComputedStyle(el)[prop]);
+		const fg = parseColor(getComputedStyle(el).fill);
 		if (!fg) return;
 
-		const bg = backdropFor(el, box, backdrops) ?? containerBg;
+		const bg = backdropFor(el, box, backdrops, containerBg);
 		if (!bg) return;
 		const current = contrastRatio(fg, bg);
 		if (current >= MIN_RATIO) return;
@@ -206,7 +223,7 @@ export function enforceLabelContrast(
 		// Only swap if it is an actual improvement — never make a label worse.
 		if (best.ratio <= current) return;
 
-		(el as HTMLElement).style.setProperty(prop, `rgb(${best.ink.join(', ')})`, 'important');
+		(el as HTMLElement).style.setProperty('fill', `rgb(${best.ink.join(', ')})`, 'important');
 		el.setAttribute(FIXED_ATTR, '');
 	});
 }

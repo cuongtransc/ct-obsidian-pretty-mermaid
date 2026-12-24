@@ -74,7 +74,7 @@ A change in the settings tab also removes and re-applies. The class `pretty-merm
 
 ## Label contrast pass
 
-The renderer picks a readable label color on nodes the author filled. `enforceLabelContrast()` (`contrast.ts`) repairs the labels that are still unreadable, such as gantt task labels and pie percentages. It names no selectors: for each label it finds the filled shape behind it (or the frame), computes the WCAG contrast ratio and, below 4.5:1, repaints the label with the theme's light or dark ink, or black or white when neither ink reaches 4.5:1. A text color the author set is never repainted. Repaired labels are marked `data-pm-contrast-fixed`, so the next run measures from the original colors and the repairs can be removed.
+The renderer picks a readable label color on nodes the author filled. `enforceLabelContrast()` (`contrast.ts`) repairs the labels that are still unreadable, such as gantt task labels and pie percentages. It names no selectors: for each label it composites the filled shapes behind it, translucent ones included, over the frame's background, computes the WCAG contrast ratio and, below 4.5:1, repaints the label with the theme's light or dark ink, or black or white when neither ink reaches 4.5:1. A text color the author set is never repainted. Repaired labels are marked `data-pm-contrast-fixed`, so the next run measures from the original colors and the repairs can be removed.
 
 ## Export
 
