@@ -170,6 +170,8 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const enhancedElements = document.querySelectorAll('.pretty-mermaid-enhanced');
 		enhancedElements.forEach((el) => {
 			clearContrastRepairs(el as HTMLElement);
+			el.querySelectorAll('.pretty-mermaid-download-btn').forEach((btn) => btn.remove());
+			el.removeClass('pretty-mermaid-zoomable');
 			el.removeClass('pretty-mermaid-enhanced');
 			el.removeClass('pretty-mermaid-classic');
 			el.removeClass('pretty-mermaid-monochrome');

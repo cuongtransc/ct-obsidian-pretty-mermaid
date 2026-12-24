@@ -56,4 +56,33 @@ test.describe('Plugin lifecycle on Pele', () => {
     expect(await page.locator('style[id^="pretty-mermaid-theme-"]').count()).toBe(0);
     expect((await paint(page, 'A')).fill).toBe(rgb('#f6f6f6'));
   });
+
+  const buttons = (page) => page.locator('.pretty-mermaid-download-btn');
+  const zoomable = (page) => page.locator('.pretty-mermaid-zoomable');
+  const themed = async (page) => {
+    await page.evaluate((c) => window.__injectDiagram(c, { mermaidDivDelay: 10, svgRenderDelay: 10 }), FLOW);
+    await expect(buttons(page)).toHaveCount(1);
+  };
+
+  test('turning the plugin off removes the export button', async ({ page }) => {
+    await themed(page);
+    await page.evaluate(() => window.__setSettings({ enabled: false }));
+    await expect(buttons(page)).toHaveCount(0);
+    await expect(zoomable(page)).toHaveCount(0);
+  });
+
+  test('unload removes the export button', async ({ page }) => {
+    await themed(page);
+    await page.evaluate(() => window.__unloadPlugin());
+    await expect(buttons(page)).toHaveCount(0);
+    await expect(zoomable(page)).toHaveCount(0);
+  });
+
+  test('turning the plugin off and on leaves exactly one export button', async ({ page }) => {
+    await themed(page);
+    await page.evaluate(() => window.__setSettings({ enabled: false }));
+    await page.evaluate(() => window.__setSettings({ enabled: true }));
+    await expect(enhanced(page)).toHaveCount(1);
+    await expect(buttons(page)).toHaveCount(1);
+  });
 });
