@@ -7,6 +7,10 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # Pinned to the version that the supported Obsidian ships; the tests render with it.
+      # Move it by hand together with the Obsidian version it matches.
+      - dependency-name: pele
   - package-ecosystem: github-actions
     directory: /
     schedule:

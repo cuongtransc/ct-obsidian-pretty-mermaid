@@ -7,13 +7,21 @@ const rootDir = path.resolve(e2eDir, '..', '..');
 
 const server = http.createServer((req, res) => {
   const routes = {
-    '/': () => {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end(fs.readFileSync(path.join(e2eDir, 'test-page.html')));
-    },
     '/plugin-bundle.js': () => {
       res.writeHead(200, { 'Content-Type': 'application/javascript' });
       res.end(fs.readFileSync(path.join(e2eDir, 'plugin-bundle.js')));
+    },
+    '/pele': () => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(fs.readFileSync(path.join(e2eDir, 'pele-page.html')));
+    },
+    '/pele-bundle.js': () => {
+      res.writeHead(200, { 'Content-Type': 'application/javascript' });
+      res.end(fs.readFileSync(path.join(e2eDir, 'pele-bundle.js')));
+    },
+    '/obsidian-mermaid-vars.css': () => {
+      res.writeHead(200, { 'Content-Type': 'text/css' });
+      res.end(fs.readFileSync(path.join(e2eDir, 'obsidian-mermaid-vars.css')));
     },
     '/obsidian-mock.js': () => {
       res.writeHead(200, { 'Content-Type': 'application/javascript' });

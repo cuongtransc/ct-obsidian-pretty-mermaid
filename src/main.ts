@@ -1,26 +1,29 @@
 import { Plugin } from 'obsidian';
 import {
 	PrettyMermaidSettings,
-	ColorPalette,
 	DEFAULT_SETTINGS,
 	VALID_THEMES,
-	USER_STYLED_ATTR,
-	USER_SCAN_ATTR,
 } from './types';
-import { getActivePalette, generateThemeCss, THEME_INKS } from './themes';
-import { enforceLabelContrast } from './contrast';
-import { ZoomModal } from './zoom';
+import { generateThemeCss, THEME_INKS } from './themes';
+import { clearContrastRepairs, enforceLabelContrast, hasAuthorColor } from './contrast';
+import { DiagramButtons } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
-export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder } from './export';
+export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder, resolveCssVars } from './export';
 
 export default class PrettyMermaidPlugin extends Plugin {
 	settings: PrettyMermaidSettings = { ...DEFAULT_SETTINGS };
 	private mutationObserver: MutationObserver | null = null;
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private refreshTimers = new Set<ReturnType<typeof setTimeout>>();
 	private svgWaitObservers: MutationObserver[] = [];
-	private zoomModal = new ZoomModal();
+	private diagramButtons = new DiagramButtons();
+	/**
+	 * The svgs already enhanced. Kept per svg, not per container: the renderer
+	 * replaces the svg inside the same container when its width or font changes.
+	 */
+	private enhancedSvgs = new WeakSet<Element>();
 
 	async onload() {
 		await this.loadSettings();
@@ -36,9 +39,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('active-leaf-change', () => {
 				if (this.settings.enabled) {
-					setTimeout(() => {
-						this.refreshAllMermaidDiagrams();
-					}, 200);
+					this.scheduleRefresh(200);
 				}
 			})
 		);
@@ -57,6 +58,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 			this.mutationDebounceTimer = null;
 		}
 
+		this.refreshTimers.forEach((timer) => clearTimeout(timer));
+		this.refreshTimers.clear();
+
 		if (this.mutationObserver) {
 			this.mutationObserver.disconnect();
 			this.mutationObserver = null;
@@ -72,8 +76,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 		document.querySelectorAll('[data-pm-observing]').forEach((el) => {
 			el.removeAttribute('data-pm-observing');
 		});
-
-		this.zoomModal.close();
 
 		console.log('Pretty Mermaid plugin unloaded');
 	}
@@ -109,67 +111,30 @@ export default class PrettyMermaidPlugin extends Plugin {
 		});
 	}
 
-	private isSvgReady(element: HTMLElement): boolean {
-		const svg = element.querySelector('svg');
-		return svg !== null && svg.childElementCount > 0;
+	/** The drawn diagram, or null. A direct child: buttons in the container hold svg icons too. */
+	private readySvg(element: HTMLElement): Element | null {
+		const svg = element.querySelector(':scope > svg');
+		return svg && svg.childElementCount > 0 ? svg : null;
 	}
 
 	private enhanceMermaidDiagram(element: HTMLElement) {
-		if (element.hasClass('pretty-mermaid-enhanced')) {
-			return;
-		}
+		// Work started while the plugin was on can end after it was turned off.
+		if (!this.settings.enabled) return;
 
-		if (!this.isSvgReady(element)) {
+		const svg = this.readySvg(element);
+		if (!svg) {
 			this.observeUntilSvgReady(element);
 			return;
 		}
+		if (this.enhancedSvgs.has(svg)) return;
+		this.enhancedSvgs.add(svg);
 
-		this.markUserStyledElements(element);
 		element.addClass('pretty-mermaid-enhanced');
 		element.addClass(`pretty-mermaid-${this.settings.theme}`);
 		this.applyMermaidTheme();
-		this.applyMultiColorElements(element);
-		this.fixLabelClipping(element);
-		// Last, and deliberately so: it grades the finished picture, including
-		// every repaint the two passes above just made.
-		enforceLabelContrast(element, THEME_INKS[this.settings.theme], (el) => this.isUserStyled(el));
-		this.zoomModal.addExpandButton(element);
-		this.zoomModal.addExportButton(element, () => this.buildExportContext());
-	}
-
-	/**
-	 * Mermaid sizes each label's <foreignObject> to fit its text measured in
-	 * Mermaid's own font at normal weight. The plugin then restyles that text with a
-	 * wider font (and bold titles), so it renders past the fixed foreignObject width
-	 * and gets clipped — a foreignObject clips its content regardless of CSS
-	 * `overflow`, so the container itself must grow. Widen each foreignObject to fit
-	 * its rendered content and shift it left by half the delta to keep it centered.
-	 * Only ever grows, so re-running on refresh is idempotent.
-	 */
-	private fixLabelClipping(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		svg.querySelectorAll('foreignObject').forEach((fo) => {
-			const inner = fo.firstElementChild as HTMLElement | null;
-			if (!inner) return;
-
-			const foreignObject = fo as SVGForeignObjectElement;
-			const current = foreignObject.width.baseVal.value;
-			const content = inner.scrollWidth;
-			if (current <= 0 || content <= current) return;
-
-			// Grow the foreignObject only, not the enclosing node rect. Mermaid's rect
-			// padding absorbs the small font-substitution overflow in practice; in the
-			// rare case the overflow exceeds that padding the text overhangs the fill by
-			// a few px — still far better than mid-word clipping, and resizing the rect
-			// risks colliding with neighbours in the already-fixed layout.
-			const newWidth = content + 4;
-			const delta = newWidth - current;
-			const x = foreignObject.x.baseVal.value;
-			foreignObject.setAttribute('width', String(newWidth));
-			foreignObject.setAttribute('x', String(x - delta / 2));
-		});
+		// After the theme rule, so it grades the colors actually on screen.
+		enforceLabelContrast(element, THEME_INKS[this.settings.theme], hasAuthorColor);
+		this.diagramButtons.addExportButton(element, () => this.buildExportContext());
 	}
 
 	private buildExportContext(): import('./export').ExportContext {
@@ -177,61 +142,10 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const base = active ? active.basename : 'diagram';
 		return {
 			app: this.app,
-			themeCss: generateThemeCss(this.settings.theme),
 			defaultScale: this.settings.exportScale,
 			folder: this.settings.exportFolder,
 			baseName: `${base}-mermaid`,
 		};
-	}
-
-	/**
-	 * Tag elements whose colors come from a diagram-author `style` / `classDef`
-	 * directive, so the palette pass leaves them alone.
-	 *
-	 * An author directive lands inline as `fill`/`stroke` on the shape and `color`
-	 * on the label. The plugin can repaint the shape but not the label — Mermaid
-	 * scopes the label color behind an id selector — so recoloring half the pair
-	 * leaves white label text on a pastel fill. A node counts as user-styled if
-	 * either half of the pair is.
-	 *
-	 * Presence of an inline value is NOT enough to identify one: Mermaid writes
-	 * plain inline defaults of its own (`stroke` on `g.actor-man`, `fill: none`
-	 * on `.messageLine0`). It marks author directives `!important` so they beat
-	 * its own theme stylesheet, and that priority is the discriminator. Reading
-	 * mere presence is what made an earlier attempt at this tag every diagram.
-	 */
-	private markUserStyledElements(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		// Scan once per rendered SVG. After the palette pass has run, the plugin's
-		// own inline fills look exactly like author ones, so re-scanning on a
-		// refresh (theme switch, dark-mode toggle) would freeze every node at its
-		// current color. Marks therefore survive removePrettyMermaidStyles(); a
-		// genuine Mermaid re-render replaces the SVG and gets a fresh scan.
-		if (svg.hasAttribute(USER_SCAN_ATTR)) return;
-		svg.setAttribute(USER_SCAN_ATTR, '');
-
-		svg.querySelectorAll('[style]').forEach((el) => {
-			const style = (el as HTMLElement).style;
-			const authored = (prop: string) => style.getPropertyPriority(prop) === 'important';
-			if (authored('fill') || authored('stroke') || authored('color')) {
-				el.setAttribute(USER_STYLED_ATTR, '');
-			}
-		});
-
-		// Promote each mark to its NEAREST enclosing group only. Asking a group
-		// whether it *contains* a mark would let one styled node inside a subgraph
-		// mark the whole cluster and strip its palette background.
-		svg.querySelectorAll(`[${USER_STYLED_ATTR}]`).forEach((el) => {
-			const group = el.closest('.node, .cluster, .classGroup, .statediagram-state');
-			if (group) group.setAttribute(USER_STYLED_ATTR, '');
-		});
-	}
-
-	/** True when the element, or the node/cluster containing it, is author-styled. */
-	private isUserStyled(el: Element): boolean {
-		return el.closest(`[${USER_STYLED_ATTR}]`) !== null;
 	}
 
 	private observeUntilSvgReady(element: HTMLElement) {
@@ -239,7 +153,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		element.setAttribute('data-pm-observing', '');
 
 		const observer = new MutationObserver(() => {
-			if (this.isSvgReady(element)) {
+			if (this.readySvg(element)) {
 				observer.disconnect();
 				element.removeAttribute('data-pm-observing');
 				this.enhanceMermaidDiagram(element);
@@ -262,83 +176,13 @@ export default class PrettyMermaidPlugin extends Plugin {
 		styleElement.textContent = generateThemeCss(this.settings.theme);
 	}
 
-	private applyMultiColorElements(element: HTMLElement) {
-		const svg = element.querySelector('svg');
-		if (!svg) return;
-
-		const palette = getActivePalette(this.settings.theme);
-
-		this.colorElements(svg, 'rect.actor', palette, true);
-
-		const actorLines = svg.querySelectorAll('line.actor-line');
-		actorLines.forEach((line, index) => {
-			if (this.isUserStyled(line)) return;
-			const colorIndex = index % palette.length;
-			const [, stroke] = palette[colorIndex];
-			(line as SVGLineElement).style.setProperty('stroke', stroke, 'important');
-			(line as SVGLineElement).style.setProperty('stroke-width', '1.5px', 'important');
-			(line as SVGLineElement).style.setProperty('stroke-dasharray', '4,4', 'important');
-		});
-
-		this.colorFlowchartNodes(svg, palette);
-		this.colorElements(svg, '.classGroup rect', palette, false);
-		this.colorElements(svg, '.statediagram-state rect', palette, false);
-		this.colorGanttTasks(svg, palette);
-		this.colorElements(svg, '.cluster rect', palette, false);
-	}
-
-	private colorElements(
-		svg: SVGElement | Element,
-		selector: string,
-		palette: ColorPalette,
-		hasTopBottom: boolean
-	) {
-		const elements = svg.querySelectorAll(selector);
-		if (elements.length === 0) return;
-
-		const count = hasTopBottom ? Math.ceil(elements.length / 2) : elements.length;
-
-		elements.forEach((el, index) => {
-			if (this.isUserStyled(el)) return;
-			const itemIndex = hasTopBottom ? (index % count) : index;
-			const colorIndex = itemIndex % palette.length;
-			const [fill, stroke] = palette[colorIndex];
-			const svgEl = el as SVGElement;
-			svgEl.style.setProperty('fill', fill, 'important');
-			svgEl.style.setProperty('stroke', stroke, 'important');
-		});
-	}
-
-	private colorFlowchartNodes(svg: SVGElement | Element, palette: ColorPalette) {
-		const nodes = svg.querySelectorAll('.node');
-		nodes.forEach((node, index) => {
-			if (this.isUserStyled(node)) return;
-			const colorIndex = index % palette.length;
-			const [fill, stroke] = palette[colorIndex];
-			const shapes = node.querySelectorAll('rect, circle, ellipse, polygon');
-			shapes.forEach((shape) => {
-				(shape as SVGElement).style.setProperty('fill', fill, 'important');
-				(shape as SVGElement).style.setProperty('stroke', stroke, 'important');
-			});
-		});
-	}
-
-	private colorGanttTasks(svg: SVGElement | Element, palette: ColorPalette) {
-		for (let i = 0; i <= 11; i++) {
-			const tasks = svg.querySelectorAll(`.task${i}`);
-			tasks.forEach((task) => {
-				if (this.isUserStyled(task)) return;
-				const colorIndex = i % palette.length;
-				const [fill, stroke] = palette[colorIndex];
-				(task as SVGElement).style.setProperty('fill', fill, 'important');
-				(task as SVGElement).style.setProperty('stroke', stroke, 'important');
-			});
-		}
-	}
-
 	private removePrettyMermaidStyles() {
+		this.enhancedSvgs = new WeakSet();
 		const enhancedElements = document.querySelectorAll('.pretty-mermaid-enhanced');
 		enhancedElements.forEach((el) => {
+			clearContrastRepairs(el as HTMLElement);
+			el.querySelectorAll('.pretty-mermaid-download-btn').forEach((btn) => btn.remove());
+			el.removeClass('pretty-mermaid-zoomable');
 			el.removeClass('pretty-mermaid-enhanced');
 			el.removeClass('pretty-mermaid-classic');
 			el.removeClass('pretty-mermaid-monochrome');
@@ -346,6 +190,15 @@ export default class PrettyMermaidPlugin extends Plugin {
 
 		const styleElements = document.querySelectorAll('style[id^="pretty-mermaid-theme-"]');
 		styleElements.forEach((el) => el.remove());
+	}
+
+	/** Refresh after `delay` ms, unless the plugin is unloaded first. */
+	private scheduleRefresh(delay: number) {
+		const timer = setTimeout(() => {
+			this.refreshTimers.delete(timer);
+			this.refreshAllMermaidDiagrams();
+		}, delay);
+		this.refreshTimers.add(timer);
 	}
 
 	private refreshAllMermaidDiagrams() {
@@ -379,10 +232,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 								shouldProcess = true;
 							}
 
-							// Detect SVG being injected into an already-existing .mermaid container
+							// An svg put into an existing .mermaid container: a late first render or a re-render
 							if (element.tagName === 'svg' || element.tagName === 'SVG') {
-								const parent = element.closest('.mermaid');
-								if (parent && !parent.classList.contains('pretty-mermaid-enhanced')) {
+								if (element.closest('.mermaid')) {
 									shouldProcess = true;
 								}
 							}
@@ -413,9 +265,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 			for (const mutation of mutations) {
 				if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
 					if (this.settings.enabled) {
-						setTimeout(() => {
-							this.refreshAllMermaidDiagrams();
-						}, 100);
+						this.scheduleRefresh(100);
 					}
 					break;
 				}

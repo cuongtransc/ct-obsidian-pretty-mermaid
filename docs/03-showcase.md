@@ -1,8 +1,10 @@
 # Pretty Mermaid Plugin Showcase
 
-This page demonstrates the beautiful Mermaid diagrams created by the Pretty Mermaid plugin for Obsidian.
+Sample diagrams for the Pretty Mermaid plugin. Requires Obsidian 1.15 or later; older versions of Obsidian stay on plugin version 1.1.0.
 
-## Classic Theme - Official Mermaid Styling
+The theme is a plugin setting and applies to every diagram. Paste these into a note and switch between **Classic** and **Monochrome**, in light and dark mode.
+
+## Process and timeline
 
 ### Software Development Workflow
 
@@ -71,7 +73,7 @@ gantt
     Marketplace Submit :milestone, after d1, 0d
 ```
 
-## Monochrome Theme - Clean Monochrome
+## Structure
 
 ### System Architecture
 
@@ -175,13 +177,39 @@ classDiagram
     Bird <|-- Eagle
 ```
 
-## Features Demonstrated
+## Series colors
 
-- **Beautiful Colors**: Official Mermaid color schemes with proper contrast
-- **Clean Typography**: Helvetica Neue, with Helvetica and Arial as fallbacks
-- **Smooth Borders**: Rounded corners and professional styling
-- **Perfect Text Rendering**: No broken or cut-off labels
-- **Multiple Diagram Types**: Flowcharts, sequences, Gantt charts, and more
-- **Theme Variety**: Classic (colorful) and Monochrome (monochrome) options
+```mermaid
+pie title Time spent
+    "Design" : 25
+    "Build" : 45
+    "Test" : 30
+```
 
-> **Try it yourself!** Copy any of these diagram codes into your Obsidian vault and see the Pretty Mermaid plugin transform them into beautiful, professional diagrams.
+```mermaid
+mindmap
+  root((Plugin))
+    Themes
+    Contrast
+    Export
+```
+
+## Author colors
+
+```mermaid
+flowchart LR
+    A[Default] --> B[Styled] --> C[Classed]
+    style B fill:#0f766e,stroke:#134e4a,color:#fff
+    classDef hot fill:#b45309,stroke:#7c4a00,color:#fff
+    class C hot
+```
+
+## What the plugin does with these
+
+- Obsidian's renderer, Pele, draws each diagram; the theme sets Obsidian's `--mermaid-*` variables on it
+- All default nodes share one surface color; subgraph clusters and sequence/class diagram notes use the alternate surface
+- Pie charts and mindmaps use the theme's eight series colors
+- Colors set with `style` or `classDef` are kept by the renderer
+- Zoom and pan come from Obsidian; the export button is in the diagram's top-left corner and writes concrete colors
+
+The automated tests render with npm `pele` 1.13.0.

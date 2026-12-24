@@ -1,4 +1,5 @@
 ## ADDED Requirements
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the Mermaid.js theme variables, the Redux theme and the `data-pm-user-styled` selectors are gone; themes set only `--mermaid-*` variables and `--font-mermaid`.
 
 ### Requirement: All themes define pie chart colors
 Each theme (Classic, Monochrome, Redux) SHALL define 12 pie chart color variables (`pie1`–`pie12`) that are visually harmonious with the theme's palette.

@@ -1,4 +1,6 @@
 ### Requirement: CSS custom property for font family
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: `--pm-font-family` and the `font-family` rules in `styles.css` are gone; the font is set through `--font-mermaid`.
+
 The `.pretty-mermaid-enhanced` selector SHALL define a `--pm-font-family` CSS custom property with the value `"Helvetica Neue", Helvetica, Arial, sans-serif`.
 
 #### Scenario: Variable is defined on enhanced container

@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
   <title>Pretty Mermaid E2E Test - Obsidian Plugin Simulation</title>
+  <link rel="stylesheet" href="/obsidian-mermaid-vars.css">
   <link rel="stylesheet" href="/styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"></script>
+  <script src="/pele-bundle.js"></script>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
     .markdown-reading-view { max-width: 900px; margin: 0 auto; }
@@ -16,8 +18,8 @@
     1. Plugin loads and registers post-processors (onload)
     2. Obsidian's markdown renderer creates code block containers
     3. Post-processors fire on those containers (no .mermaid yet)
-    4. Obsidian's Mermaid post-processor creates .mermaid div (async)
-    5. Mermaid.js renders SVG into the div (async)
+    4. Obsidian's own post-processor creates .mermaid div (async)
+    5. Pele, Obsidian's renderer, draws the SVG into the div (async)
     The plugin must detect and style diagrams across all timing scenarios.
   -->
 
@@ -27,9 +29,6 @@
 
   <script src="/obsidian-mock.js"></script>
   <script>
-    // Disable Mermaid auto-start — we'll render manually to control timing
-    mermaid.initialize({ startOnLoad: false, theme: 'default' });
-
     // Mock Obsidian app and workspace
     const mockWorkspace = {
       _handlers: {},
@@ -70,22 +69,25 @@
       return true;
     };
 
+    window.__setSettings = async function(partial) {
+      Object.assign(pluginInstance.settings, partial);
+      await pluginInstance.saveSettings();
+    };
+
     /**
-     * Render Mermaid SVG safely using DOM methods (no innerHTML).
+     * Render a diagram with Pele and insert the SVG with DOM methods (no innerHTML).
      */
     function renderMermaidSvgInto(mermaidDiv, diagramCode) {
-      return new Promise((resolve, reject) => {
-        const id = 'mermaid-' + Math.random().toString(36).slice(2, 8);
-        mermaid.render(id, diagramCode).then(({ svg }) => {
-          // Parse the SVG string safely via DOMParser
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(svg, 'image/svg+xml');
-          const svgEl = doc.documentElement;
-          // Clear and append
-          while (mermaidDiv.firstChild) mermaidDiv.removeChild(mermaidDiv.firstChild);
-          mermaidDiv.appendChild(document.adoptNode(svgEl));
-          resolve();
-        }).catch(reject);
+      return new Promise((resolve) => {
+        const { svg } = window.pele.render(diagramCode);
+        // Parse the SVG string safely via DOMParser
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svg, 'image/svg+xml');
+        const svgEl = doc.documentElement;
+        // Clear and append
+        while (mermaidDiv.firstChild) mermaidDiv.removeChild(mermaidDiv.firstChild);
+        mermaidDiv.appendChild(document.adoptNode(svgEl));
+        resolve();
       });
     }
 
@@ -93,8 +95,8 @@
      * Simulate Obsidian's full rendering lifecycle for a mermaid diagram.
      *
      * Phase 1: Obsidian creates a code block container and fires post-processors
-     * Phase 2: After delay, Obsidian's Mermaid processor creates .mermaid div
-     * Phase 3: After delay, Mermaid.js renders SVG into the container
+     * Phase 2: After delay, Obsidian's own processor creates .mermaid div
+     * Phase 3: After delay, Pele's SVG is put into the container
      */
     window.__injectDiagram = function(diagramCode, opts) {
       opts = opts || {};
@@ -125,7 +127,7 @@
         // Phase 3: SVG renders (delayed)
         setTimeout(function() {
           renderMermaidSvgInto(mermaidDiv, diagramCode).catch(function(e) {
-            console.error('Mermaid render error:', e);
+            console.error('Diagram render error:', e);
           });
         }, svgRenderDelay);
       }, mermaidDivDelay);
@@ -153,9 +155,41 @@
       // SVG renders after delay
       setTimeout(function() {
         renderMermaidSvgInto(mermaidDiv, diagramCode).catch(function(e) {
-          console.error('Mermaid render error:', e);
+          console.error('Diagram render error:', e);
         });
       }, svgDelay);
+    };
+
+    /**
+     * Render the way Obsidian does: pele.mount() owns the container, replaces its
+     * content when the width or font changes, and draws the zoom toolbar.
+     * window.__mounted is the handle; window.__renders counts its renders.
+     */
+    window.__mountDiagram = function(diagramCode, opts) {
+      const codeBlock = document.createElement('div');
+      codeBlock.className = 'cm-preview-code-block';
+      document.getElementById('reading-view').appendChild(codeBlock);
+
+      const mermaidDiv = document.createElement('div');
+      mermaidDiv.className = 'mermaid';
+      codeBlock.appendChild(mermaidDiv);
+      (window.__pluginPostProcessors || []).forEach(function(pp) { pp(codeBlock); });
+
+      window.__renders = 0;
+      window.__mounted = window.pele.mount(mermaidDiv, diagramCode, Object.assign({
+        zoom: true,
+        onRender: function() { window.__renders++; },
+      }, opts));
+    };
+
+    window.__injectEmptyContainer = function() {
+      const codeBlock = document.createElement('div');
+      codeBlock.className = 'cm-preview-code-block';
+      const mermaidDiv = document.createElement('div');
+      mermaidDiv.className = 'mermaid';
+      codeBlock.appendChild(mermaidDiv);
+      document.getElementById('reading-view').appendChild(codeBlock);
+      (window.__pluginPostProcessors || []).forEach(function(pp) { pp(codeBlock); });
     };
 
     /**
