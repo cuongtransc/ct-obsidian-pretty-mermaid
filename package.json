@@ -7,8 +7,6 @@
 		"dev": "node scripts/esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node scripts/esbuild.config.mjs production",
 		"version": "node scripts/version-bump.mjs && git add manifest.json versions.json",
-		"test:visual": "playwright test --config tests/playwright.config.ts --grep visual",
-		"test:functional": "playwright test --config tests/playwright.config.ts --grep functional",
 		"test:all": "playwright test --config tests/playwright.config.ts",
 		"test:update": "playwright test --config tests/playwright.config.ts --update-snapshots",
 		"test:ci": "playwright test --config tests/playwright.config.ts --reporter=github",
