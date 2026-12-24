@@ -81,7 +81,7 @@ The renderer picks a readable label color on nodes the author filled. `enforceLa
 ```
 Export button (top-left of the diagram; the renderer's zoom controls are top-right)
   --> showExportMenu(): Export SVG, Export PNG 1x-4x, Save SVG as..., Save PNG as...
-  --> serializeStyledSvg(): clone the SVG, replace every var(...) with its computed value,
+  --> serializeStyledSvg(): clone the SVG at its natural size (the zoom is ignored), replace every var(...) with its computed value,
                             write the diagram font and per-label fonts
   --> svgToPngBlob(): for PNG, draw the SVG on a canvas at the chosen scale
   --> resolveSaveStrategy():

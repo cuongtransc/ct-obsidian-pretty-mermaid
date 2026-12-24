@@ -74,3 +74,36 @@ test('a zoomed diagram stays inside its frame', async ({ page }) => {
   });
   expect(out).toEqual({ reachesOut: true, outside: 0, svgInFrame: true });
 });
+
+test('exporting a zoomed diagram saves the whole diagram at its natural size', async ({ page }) => {
+  await open(page);
+  await width(page, 420);
+  await mount(page, WIDE);
+  const read = () => page.evaluate(() => {
+    const svg = document.querySelector('.mermaid > svg');
+    const text = window.PluginModule.serializeStyledSvg(svg);
+    const out = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+    const { width, height } = window.__mounted.result;
+    // The size an <img> gives the file, which is what the PNG export draws.
+    const img = new Image();
+    img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(text)))}`;
+    return img.decode().then(() => ({
+      text,
+      natural: [width, height],
+      attrs: [Number(out.getAttribute('width')), Number(out.getAttribute('height'))],
+      image: [img.naturalWidth, img.naturalHeight],
+      viewBox: out.getAttribute('viewBox'),
+      liveViewBox: svg.getAttribute('viewBox'),
+    }));
+  });
+
+  const before = await read();
+  expect(before.attrs).toEqual(before.natural);
+  expect(before.image).toEqual(before.natural);
+  expect(before.viewBox).toBe(`0 0 ${before.natural.join(' ')}`);
+
+  await page.evaluate(() => window.__mounted.zoom.zoomTo(2.5));
+  const zoomed = await read();
+  expect(zoomed.liveViewBox).not.toBe(before.liveViewBox);
+  expect(zoomed).toEqual({ ...before, liveViewBox: zoomed.liveViewBox });
+});

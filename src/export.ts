@@ -84,17 +84,31 @@ export function inlineSelfContainedStyles(svg: SVGSVGElement): void {
 	embedComputedStyles(svg, svg);
 }
 
+/** Inline styles that only fit the svg to the note, or that the renderer's zoom sets on it. */
+const ON_SCREEN_STYLES = ['width', 'height', 'max-width', 'margin', 'display', 'cursor', 'user-select', 'touch-action', 'outline'];
+
 /**
- * Serialize a rendered Mermaid SVG into a standalone, self-contained SVG string.
+ * Serialize a rendered Mermaid SVG into a standalone, self-contained SVG string:
+ * the whole diagram at its natural size, however it is zoomed on screen.
  */
 export function serializeStyledSvg(svg: SVGSVGElement): string {
 	const clone = svg.cloneNode(true) as SVGSVGElement;
 
-	// Determine intrinsic size: prefer the on-screen bounding box, fall back to viewBox.
-	const rect = svg.getBoundingClientRect();
+	// The renderer writes the natural size in the width and height attributes. Its zoom
+	// leaves them alone and crops through the viewBox, so rebuild the viewBox from them.
+	// Without them, fall back to the on-screen box, then the viewBox.
 	const vb = svg.viewBox?.baseVal;
-	const width = Math.round(rect.width || vb?.width || 0);
-	const height = Math.round(rect.height || vb?.height || 0);
+	let width = Number(svg.getAttribute('width'));
+	let height = Number(svg.getAttribute('height'));
+	if (width > 0 && height > 0) {
+		clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+	} else {
+		const rect = svg.getBoundingClientRect();
+		width = Math.round(rect.width || vb?.width || 0);
+		height = Math.round(rect.height || vb?.height || 0);
+	}
+	ON_SCREEN_STYLES.forEach((name) => clone.style.removeProperty(name));
+	clone.removeAttribute('tabindex');
 
 	clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
 	clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
