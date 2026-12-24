@@ -6,7 +6,7 @@ import {
 } from './types';
 import { generateThemeCss, THEME_INKS } from './themes';
 import { clearContrastRepairs, enforceLabelContrast, hasAuthorColor } from './contrast';
-import { ZoomModal } from './zoom';
+import { DiagramButtons } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
 export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder, resolveCssVars } from './export';
@@ -17,7 +17,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	private svgWaitObservers: MutationObserver[] = [];
-	private zoomModal = new ZoomModal();
+	private diagramButtons = new DiagramButtons();
 
 	async onload() {
 		await this.loadSettings();
@@ -69,8 +69,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 		document.querySelectorAll('[data-pm-observing]').forEach((el) => {
 			el.removeAttribute('data-pm-observing');
 		});
-
-		this.zoomModal.close();
 
 		console.log('Pretty Mermaid plugin unloaded');
 	}
@@ -126,8 +124,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.applyMermaidTheme();
 		// After the theme rule, so it grades the colors actually on screen.
 		enforceLabelContrast(element, THEME_INKS[this.settings.theme], hasAuthorColor);
-		this.zoomModal.addExpandButton(element);
-		this.zoomModal.addExportButton(element, () => this.buildExportContext());
+		this.diagramButtons.addExportButton(element, () => this.buildExportContext());
 	}
 
 	private buildExportContext(): import('./export').ExportContext {
