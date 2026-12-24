@@ -43,3 +43,34 @@ test('enhancing a mounted diagram does not make it render forever', async ({ pag
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.__renders)).toBe(renders);
 });
+
+test('a zoomed diagram stays inside its frame', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { document.getElementById('reading-view').style.cssText = 'width: 500px; margin: 150px 0 0 300px'; });
+  await mount(page, WIDE);
+  await page.evaluate(() => window.__mounted.zoom.zoomTo(3));
+  await page.waitForTimeout(100);
+
+  const out = await page.evaluate(() => {
+    const frame = document.querySelector('.mermaid');
+    const svg = frame.querySelector(':scope > svg');
+    const f = frame.getBoundingClientRect();
+    const s = svg.getBoundingClientRect();
+    const shapes = [...svg.querySelectorAll('rect, text')].map((el) => el.getBoundingClientRect());
+    let outside = 0;
+    for (let x = 0; x < window.innerWidth; x += 5) {
+      for (let y = 0; y < window.innerHeight; y += 5) {
+        if (x >= f.left && x <= f.right && y >= f.top && y <= f.bottom) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && svg.contains(hit)) outside++;
+      }
+    }
+    return {
+      // The zoom is real: parts of the diagram lie beyond the frame and must be clipped.
+      reachesOut: shapes.some((r) => r.left < f.left || r.right > f.right || r.top < f.top || r.bottom > f.bottom),
+      outside,
+      svgInFrame: s.left >= f.left && s.right <= f.right && s.top >= f.top && s.bottom <= f.bottom,
+    };
+  });
+  expect(out).toEqual({ reachesOut: true, outside: 0, svgInFrame: true });
+});

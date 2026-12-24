@@ -20,13 +20,13 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-/* Fix common sizing issues */
-.pretty-mermaid-enhanced svg {
+/* Fix common sizing issues. The diagram only, not the icons of the buttons beside it.
+   Leave `overflow` alone: the renderer's zoom relies on the svg clipping its content. */
+.pretty-mermaid-enhanced > svg {
   max-width: 100%;
   height: auto;
   display: block;
   margin: 0 auto;
-  overflow: visible;
 }
 
 /* Theme frames. Each background matches its --mermaid-background in themes.ts. */
