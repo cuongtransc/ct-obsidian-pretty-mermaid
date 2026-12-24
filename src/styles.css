@@ -50,11 +50,13 @@
   border-color: #374151;
 }
 
-/* Download/export button — appears on diagram hover */
+/* Download/export button — appears on diagram hover. Top-left, because the
+   renderer's zoom controls take the top-right corner. */
 .pretty-mermaid-download-btn {
   position: absolute;
   top: 8px;
-  right: 8px;
+  left: 8px;
+  right: auto;
   width: 32px;
   height: 32px;
   border: none;

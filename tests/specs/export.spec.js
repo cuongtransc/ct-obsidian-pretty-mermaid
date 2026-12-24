@@ -387,9 +387,26 @@ test.describe('Pretty Mermaid Plugin - Export', () => {
     await page.waitForTimeout(300);
     await expect(page.locator('.pretty-mermaid-download-btn')).toHaveCount(1);
     await expect(page.locator('.pretty-mermaid-expand-btn')).toHaveCount(0);
-    const right = await page.evaluate(() => getComputedStyle(document.querySelector('.pretty-mermaid-download-btn')).right);
-    expect(right).toBe('8px');
+    const left = await page.evaluate(() => getComputedStyle(document.querySelector('.pretty-mermaid-download-btn')).left);
+    expect(left).toBe('8px');
     await page.locator('.mermaid').first().hover();
     await expect(page.locator('.pretty-mermaid-download-btn')).toHaveCSS('opacity', '1');
+  });
+
+  test('the export button does not cover the renderer\'s zoom controls', async ({ page }) => {
+    await open(page);
+    await inject(page, 'flowchart LR\n A[Collect requirements] --> B[Design the model] --> C[Build the service] --> D[Review the change] --> E[Run the tests] --> F[Package release] --> G[Deploy to staging] --> H[Deploy to production]');
+    await page.evaluate(() => { window.pele.enableZoom(document.querySelector('.mermaid')); });
+    await expect(page.locator('.pele-zoom')).toBeVisible();
+    const button = await page.locator('.pretty-mermaid-download-btn').boundingBox();
+    const toolbar = await page.locator('.pele-zoom').boundingBox();
+    const intersects = button.x < toolbar.x + toolbar.width && toolbar.x < button.x + button.width
+      && button.y < toolbar.y + toolbar.height && toolbar.y < button.y + button.height;
+    expect(intersects).toBe(false);
+    const hitsToolbar = await page.evaluate(() => {
+      const r = document.querySelector('.pele-zoom button').getBoundingClientRect();
+      return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.pele-zoom');
+    });
+    expect(hitsToolbar).toBe(true);
   });
 });
