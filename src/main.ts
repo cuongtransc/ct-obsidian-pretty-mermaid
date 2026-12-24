@@ -15,7 +15,7 @@ import { PrettyMermaidSettingTab } from './settings';
 export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder } from './export';
 
 export default class PrettyMermaidPlugin extends Plugin {
-	settings: PrettyMermaidSettings;
+	settings: PrettyMermaidSettings = { ...DEFAULT_SETTINGS };
 	private mutationObserver: MutationObserver | null = null;
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
