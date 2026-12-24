@@ -85,4 +85,49 @@ test.describe('Plugin lifecycle on Pele', () => {
     await expect(enhanced(page)).toHaveCount(1);
     await expect(buttons(page)).toHaveCount(1);
   });
+
+  const nothingLeft = async (page) => {
+    await page.waitForTimeout(500);
+    await expect(enhanced(page)).toHaveCount(0);
+    await expect(buttons(page)).toHaveCount(0);
+    await expect(page.locator('[data-pm-contrast-fixed]')).toHaveCount(0);
+    await expect(page.locator('style[id^="pretty-mermaid-theme-"]')).toHaveCount(0);
+  };
+
+  test('unload right after a note switch leaves nothing behind', async ({ page }) => {
+    await themed(page);
+    await page.evaluate(() => { window.__triggerLeafChange(); window.__unloadPlugin(); });
+    await nothingLeft(page);
+  });
+
+  test('unload right after a mode switch leaves nothing behind', async ({ page }) => {
+    await themed(page);
+    await page.evaluate(() => document.body.classList.add('theme-dark'));
+    await page.evaluate(() => window.__unloadPlugin());
+    await nothingLeft(page);
+  });
+
+  test('unload while a diagram is still being drawn leaves it alone', async ({ page }) => {
+    await page.evaluate((c) => window.__injectPreExistingDiagram(c, 200), FLOW);
+    await page.evaluate(() => window.__unloadPlugin());
+    await expect(page.locator('.mermaid > svg')).toHaveCount(1);
+    await nothingLeft(page);
+  });
+
+  test('a diagram drawn after the plugin was turned off is not themed', async ({ page }) => {
+    await page.evaluate((c) => window.__injectPreExistingDiagram(c, 300), FLOW);
+    await page.evaluate(() => window.__setSettings({ enabled: false }));
+    await expect(page.locator('.mermaid > svg')).toHaveCount(1);
+    await nothingLeft(page);
+    await page.evaluate(() => window.__setSettings({ enabled: true }));
+    await expect(enhanced(page)).toHaveCount(1);
+    await expect(buttons(page)).toHaveCount(1);
+  });
+
+  test('a diagram injected while the plugin is off is not themed', async ({ page }) => {
+    await page.evaluate(() => window.__setSettings({ enabled: false }));
+    await page.evaluate((c) => window.__injectDiagram(c, { mermaidDivDelay: 10, svgRenderDelay: 10 }), FLOW);
+    await expect(page.locator('.mermaid > svg')).toHaveCount(1);
+    await nothingLeft(page);
+  });
 });

@@ -16,6 +16,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private mutationObserver: MutationObserver | null = null;
 	private themeObserver: MutationObserver | null = null;
 	private mutationDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	private refreshTimers = new Set<ReturnType<typeof setTimeout>>();
 	private svgWaitObservers: MutationObserver[] = [];
 	private diagramButtons = new DiagramButtons();
 	/**
@@ -38,9 +39,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('active-leaf-change', () => {
 				if (this.settings.enabled) {
-					setTimeout(() => {
-						this.refreshAllMermaidDiagrams();
-					}, 200);
+					this.scheduleRefresh(200);
 				}
 			})
 		);
@@ -58,6 +57,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 			clearTimeout(this.mutationDebounceTimer);
 			this.mutationDebounceTimer = null;
 		}
+
+		this.refreshTimers.forEach((timer) => clearTimeout(timer));
+		this.refreshTimers.clear();
 
 		if (this.mutationObserver) {
 			this.mutationObserver.disconnect();
@@ -116,6 +118,9 @@ export default class PrettyMermaidPlugin extends Plugin {
 	}
 
 	private enhanceMermaidDiagram(element: HTMLElement) {
+		// Work started while the plugin was on can end after it was turned off.
+		if (!this.settings.enabled) return;
+
 		const svg = this.readySvg(element);
 		if (!svg) {
 			this.observeUntilSvgReady(element);
@@ -187,6 +192,15 @@ export default class PrettyMermaidPlugin extends Plugin {
 		styleElements.forEach((el) => el.remove());
 	}
 
+	/** Refresh after `delay` ms, unless the plugin is unloaded first. */
+	private scheduleRefresh(delay: number) {
+		const timer = setTimeout(() => {
+			this.refreshTimers.delete(timer);
+			this.refreshAllMermaidDiagrams();
+		}, delay);
+		this.refreshTimers.add(timer);
+	}
+
 	private refreshAllMermaidDiagrams() {
 		this.removePrettyMermaidStyles();
 
@@ -251,9 +265,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 			for (const mutation of mutations) {
 				if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
 					if (this.settings.enabled) {
-						setTimeout(() => {
-							this.refreshAllMermaidDiagrams();
-						}, 100);
+						this.scheduleRefresh(100);
 					}
 					break;
 				}
