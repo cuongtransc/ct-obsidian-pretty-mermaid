@@ -1,138 +1,126 @@
-# Pretty Mermaid
+# CT Pretty Mermaid
 
-Pretty Mermaid 🧜‍♀️ - Make your Mermaid diagrams actually pretty. Enhances Obsidian's default Mermaid rendering with better styling, colors, and smooth appearance. Because life's too short for ugly flowcharts.
+Makes Mermaid diagrams in Obsidian easier to read: a consistent color palette in light and dark mode, labels that are never clipped or unreadable, a zoom view, and SVG/PNG export. Works on desktop and mobile.
 
-![Pretty Mermaid Plugin](https://img.shields.io/badge/version-1.1.0-blue.svg) ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-purple.svg) ![MIT License](https://img.shields.io/badge/license-MIT-green.svg)
+![version](https://img.shields.io/badge/version-1.1.0-blue.svg) ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-purple.svg) ![MIT License](https://img.shields.io/badge/license-MIT-green.svg)
 
-## 🌟 Features
+This is a fork of [Pretty Mermaid](https://github.com/calvinku/pretty-mermaid) by Calvin Ku, published under the plugin id `ct-pretty-mermaid`.
 
-- **🎨 Two Beautiful Themes**: 
-  - **Classic**: Official Mermaid colors with lavender and yellow nodes
-  - **Monochrome**: Clean monochrome styling for business presentations
-- **📱 Responsive Design**: Makes Mermaid diagrams fully responsive (unlike the default static sizing)
-- **✨ Enhanced Styling**: Improved typography with authentic Trebuchet MS font
-- **🔧 Smart Sizing**: Fixes common cropping and sizing issues with Mermaid diagrams  
-- **🚀 Instant Application**: Works automatically on all existing Mermaid diagrams
-- **⚙️ Simple Settings**: Easy theme switching with immediate preview
-- **🎯 Zero Configuration**: Works perfectly out of the box
+## Features
 
-## 📸 Screenshots
+- **Two themes**: *Classic* (multi-color palette based on Mermaid's lavender and yellow) and *Monochrome* (white and gray, for documents and presentations).
+- **Light and dark mode**: each theme has its own dark palette and follows Obsidian's mode when you switch.
+- **Your colors are kept**: nodes you color yourself with `style` or `classDef` are left as you wrote them.
+- **Readable labels**: every label is checked against the shape behind it and corrected when the contrast is too low, including diagrams that pin a Mermaid theme with `%%{init: ...}%%`. Labels are widened so restyled text is not cut off.
+- **Zoom view**: hover a diagram and press the expand button for a full-screen view with pan and zoom.
+- **Export**: save a diagram as SVG (lossless) or PNG at 1× to 4×, from the hover button or the zoom view.
+- **PDF export**: a tall diagram is scaled to fit one page instead of leaving a blank page before it.
+- **Responsive**: diagrams scale to the width of the note.
 
-*See `docs/03-showcase.md` for complete examples with both themes!*
+See [`docs/03-showcase.md`](docs/03-showcase.md) for sample diagrams to try.
 
-## 🚀 Installation
+## Installation
 
-### With BRAT (Recommended, desktop and mobile)
+### With BRAT (recommended, desktop and mobile)
+
 1. Install and enable the [BRAT](https://github.com/TfTHacker/obsidian42-brat) community plugin
 2. Open Settings > BRAT > Add beta plugin
 3. Paste `https://github.com/cuongtransc/ct-obsidian-pretty-mermaid` and pick the latest version
 4. Enable "CT Pretty Mermaid" in Settings > Community plugins
 
-### Manual Installation
+BRAT also keeps the plugin up to date.
+
+### Manual
+
 1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/cuongtransc/ct-obsidian-pretty-mermaid/releases/latest)
 2. Copy them to your vault's `.obsidian/plugins/ct-pretty-mermaid/` folder
-3. Enable the plugin in Obsidian's Community Plugins settings
+3. Enable the plugin in Settings > Community plugins
 
-## 🎯 Usage
+### Coming from `pretty-mermaid`
 
-1. **Install & Enable**: The plugin works immediately after installation
-2. **Choose Your Theme**: Go to Settings → Pretty Mermaid and select:
-   - **Classic**: Official Mermaid styling with beautiful colors
-   - **Monochrome**: Clean monochrome for business use
-3. **Enjoy Beautiful Diagrams**: All your Mermaid diagrams are instantly enhanced!
+The plugin id changed from `pretty-mermaid` to `ct-pretty-mermaid`. Install it as above and enable it once per vault; the old plugin can then be removed.
 
-### Example
+## Usage
 
-Before Pretty Mermaid:
-- Basic gray boxes with default fonts
-- Poor contrast and readability
-- Inconsistent styling
-- **Static sizing that doesn't adapt to different screen sizes**
+The plugin styles every Mermaid diagram as soon as it is enabled. There is nothing to add to your notes.
 
-After Pretty Mermaid:
-- Beautiful color schemes with proper contrast
-- Professional typography with Trebuchet MS
-- Consistent, polished appearance
-- **Fully responsive diagrams that scale perfectly on any device**
+### Settings
 
-## 🎨 Themes
+| Setting | What it does | Default |
+|---|---|---|
+| Enable Pretty Mermaid | Turns the styling on or off | On |
+| Theme | Classic or Monochrome | Classic |
+| Default PNG scale | Pixel density for PNG export, 1× to 4× | 2× |
+| Default export folder | Desktop only: folder for exported images, `~` allowed | Downloads |
 
-### Classic Theme
-- **Colors**: Official Mermaid lavender (#ECECFF) and yellow (#ffffde) nodes
-- **Borders**: Elegant orchid (#9370DB) and olive (#aaaa33) accents
-- **Style**: Authentic Mermaid appearance with enhanced readability
+### Exporting a diagram
 
-### Monochrome Theme  
-- **Colors**: Clean monochrome with white and gray tones
-- **Style**: Perfect for business presentations and professional documentation
-- **Focus**: Maximum readability and minimal distraction
+Hover a diagram and press the export button (or open the zoom view and use the export button there), then choose:
 
-## ⚠️ Plugin id change
+- **Export SVG (lossless)** or **Export PNG 1× to 4×**: saves straight to the export folder
+- **Save SVG as…** or **Save PNG as…**: opens a save dialog (desktop)
 
-The plugin id changed from `pretty-mermaid` to `ct-pretty-mermaid`. After updating, re-enable the plugin once per vault (Settings > Community plugins).
+On mobile, exports are saved to the vault's attachment folder. The exported file carries the theme's fonts and colors, so it looks the same outside Obsidian.
 
-## 🛠️ Development
+## Development
 
-This plugin is built with modern TypeScript and follows Obsidian best practices.
+Tasks are defined in [`mise.toml`](mise.toml); the same steps work with plain npm.
 
-### Quick Start
 ```bash
-# Clone and setup
 git clone https://github.com/cuongtransc/ct-obsidian-pretty-mermaid.git
 cd ct-obsidian-pretty-mermaid
-npm install
+npm ci
 
-# Development with hot reload
-npm run dev
-
-# Build for production  
-npm run build
+npm run dev      # rebuild on change
+npm run build    # typecheck and bundle into dist/
 ```
 
-### Testing
-We use Playwright for automated visual regression testing:
+### Tests
+
+The suite is Playwright, run against a small harness that simulates Obsidian's render lifecycle.
 
 ```bash
-# Install test dependencies
-npm install -D @playwright/test
-npx playwright install
-
-# Run tests
-npm run test:all
+npx playwright install chromium
+npm run build
+npx playwright test --config tests/playwright.config.ts
 ```
 
+The test pages load a pinned Mermaid version from a CDN, so the tests need network access. Every pull request runs the same steps in GitHub Actions.
+
 ### Releasing
+
 ```bash
 npm version 1.2.0 --no-git-tag-version   # bumps package.json, manifest.json, versions.json
 git commit -am "chore: release 1.2.0" && git tag 1.2.0 && git push origin main 1.2.0
 ```
+
 The `Release` workflow builds the tag and attaches `main.js`, `manifest.json` and `styles.css`, which is what BRAT installs. The tag must equal the version in `manifest.json` (no `v` prefix).
 
-## 🤝 Contributing
+### Documentation
 
-We welcome contributions! Please see our development roadmap in `docs/02-development-plan.md`.
+- [`docs/01-architecture.md`](docs/01-architecture.md): render flow, styling layers, observers, export, tests
+- [`docs/02-development-plan.md`](docs/02-development-plan.md): the original development plan and test layout
+- [`docs/03-showcase.md`](docs/03-showcase.md): sample diagrams
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes and add tests
-4. Commit your changes (`git commit -m 'Add amazing feature'`)
-5. Push to the branch (`git push origin feature/amazing-feature`)
-6. Open a Pull Request
+## Contributing
 
-## 📝 License
+1. Fork the repository and create a branch
+2. Make your change and add a test
+3. Open a pull request; CI must pass
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## Security
 
-## 🙏 Acknowledgments
+The plugin makes no network requests. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-- Built for the amazing [Obsidian](https://obsidian.md) community
-- Uses official [Mermaid.js](https://mermaid.js.org) color schemes
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+## Acknowledgments
+
 - Fork of [Pretty Mermaid](https://github.com/calvinku/pretty-mermaid), created by [Calvin Ku](https://github.com/calvinku) & [Claude](https://claude.ai)
+- Built for the [Obsidian](https://obsidian.md) community, on top of [Mermaid](https://mermaid.js.org)
 
-## 📞 Support
+## Support
 
-- **Issues**: [GitHub Issues](https://github.com/cuongtransc/ct-obsidian-pretty-mermaid/issues)
-
----
-
-*Transform your Mermaid diagrams from functional to fantastic! ✨*
+[GitHub Issues](https://github.com/cuongtransc/ct-obsidian-pretty-mermaid/issues)

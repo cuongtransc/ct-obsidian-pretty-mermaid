@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
 <html>
 <head>
     <title>Pretty Mermaid Test</title>
-    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"></script>
     <style>
         body { font-family: Arial, sans-serif; margin: 20px; }
         .test-section { margin-bottom: 40px; }
@@ -180,6 +180,6 @@ classDiagram
 });
 
 const PORT = 3000;
-server.listen(PORT, () => {
+server.listen(PORT, 'localhost', () => {
   console.log(`Test server running at http://localhost:${PORT}`);
 });

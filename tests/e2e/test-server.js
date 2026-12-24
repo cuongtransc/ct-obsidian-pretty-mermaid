@@ -35,6 +35,6 @@ const server = http.createServer((req, res) => {
 });
 
 const PORT = process.env.PORT || 3002;
-server.listen(PORT, () => {
+server.listen(PORT, 'localhost', () => {
   console.log('E2E test server at http://localhost:' + PORT);
 });

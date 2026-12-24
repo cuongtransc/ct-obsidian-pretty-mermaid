@@ -35,9 +35,11 @@ src/
   main.ts      - Plugin lifecycle, post-processor, MutationObservers, color application
   themes.ts    - Color palettes (light/dark), CSS variable generation, theme CSS injection
   styles.css   - Static CSS: layout, theme selectors with !important, zoom modal UI
-  zoom.ts      - Expand button, fullscreen overlay with pan/zoom
-  settings.ts  - Settings tab UI (enable/disable, theme picker)
-  types.ts     - TypeScript interfaces (PrettyMermaidSettings, ColorPalette)
+  zoom.ts      - Expand and export buttons, fullscreen overlay with pan/zoom
+  export.ts    - SVG serialization, PNG rasterization, save strategies, export menu
+  contrast.ts  - Measures each label against the shape behind it and repairs low contrast
+  settings.ts  - Settings tab UI (enable/disable, theme picker, export scale and folder)
+  types.ts     - TypeScript interfaces (PrettyMermaidSettings, ColorPalette), DOM marker names
 ```
 
 ## Styling Architecture: Two Layers
@@ -135,9 +137,32 @@ Click expand button:
   --> Close: click backdrop, Escape key, or X button
 ```
 
+## Label Contrast Pass
+
+`enforceLabelContrast()` (`contrast.ts`) runs after the palette pass. It names no selectors: for each label it finds the shape actually rendered behind it, computes the WCAG contrast ratio, and repaints only labels below 4.5:1 with the theme's light or dark ink. This covers pairs no stylesheet can know in advance, such as a diagram that pins a Mermaid theme with `%%{init: {'theme':'dark'}}%%` inside a light vault. Author-styled elements are left alone. Fills it forces are marked `data-pm-contrast-fixed` so a later run measures from scratch.
+
+## Export
+
+```
+Hover export button / zoom view export button
+  --> showExportMenu(): Export SVG, Export PNG 1x-4x, Save SVG as..., Save PNG as...
+  --> serializeStyledSvg(): clone the SVG, embed the theme CSS, fonts and computed label styles
+  --> svgToPngBlob(): for PNG, draw the SVG on a canvas at the chosen scale
+  --> resolveSaveStrategy():
+        mobile                      -> vault attachment folder (app.vault.createBinary)
+        desktop, "Save ... as"      -> native save dialog (showSaveFilePicker)
+        desktop, default            -> configured OS folder, or ~/Downloads (Node fs)
+```
+
+File names are `<note name>-mermaid.<ext>`, with a numeric suffix when the file exists. The plugin stays `isDesktopOnly: false`: Node modules are reached through `window.require` only on the desktop path.
+
+## PDF Export
+
+A `@media print` rule in `styles.css` caps a diagram's height to one page. Without it, a tall diagram is stretched to page width, no longer fits, and is pushed to the next page, leaving a blank bordered page before it.
+
 ## Key Design Decisions
 
-1. **No `data-pm-user-styled` system** — Mermaid.js sets inline styles on ALL elements by default. There's no way to distinguish "user explicitly set this color" from "Mermaid default". The plugin always overrides.
+1. **Author styles are detected by priority, not presence** — Mermaid.js writes plain inline styles of its own on many elements, so the presence of an inline color proves nothing. It marks an author's `style` / `classDef` colors `!important` so they beat its theme stylesheet, and that priority is the discriminator. `markUserStyledElements()` tags those elements (and their nearest node, cluster, class or state group) with `data-pm-user-styled`, once per rendered SVG, and the palette pass skips them. Mermaid does not document this behavior; `tests/specs/mermaid-directive-contract.spec.js` renders Mermaid without the plugin and fails if an upgrade changes it. Mermaid 13.0.0 does change it, which is why the test pages pin 12.4.1.
 
 2. **No viewBox manipulation** — Previously `expandSvgViewBox` added margin to the SVG viewBox, but this shrinks the diagram (larger viewBox in same pixel space = smaller content). The CSS `overflow: visible` handles clipping instead.
 
@@ -187,10 +212,12 @@ tests/e2e/
 3. Playwright tests control timing via delay parameters, then assert:
    - `.pretty-mermaid-enhanced` class appears (plugin detected and styled)
    - Inline `style.fill`/`style.stroke` are set on SVG elements
-   - No `data-pm-user-styled` attributes leak into DOM
+   - `data-pm-user-styled` appears only on elements the author styled
    - ViewBox is not modified
    - Expand button is present
    - Multiple diagrams and slow renders are handled
+
+The test pages load `mermaid@12.4.1` from a CDN. The version is pinned on purpose: an unpinned "latest" changed behavior under the suite once already.
 
 ### Running tests
 
