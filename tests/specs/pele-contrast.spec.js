@@ -52,6 +52,21 @@ test('a repair survives re-grading on a mode switch', async ({ page }) => {
   await same();
 });
 
+// The renderer writes percentages in the background color: white on the light slice is
+// unreadable, the dark background color on the dark slice is not.
+test('a repair disappears and comes back with the light/dark mode', async ({ page }) => {
+  await open(page, { settings });
+  await inject(page, TYPES.pie);
+  const label = async () => (await gradeLabels(page)).find((l) => l.label === '40%');
+  const light = { fixed: true, color: rgb('#000000') };
+  expect(await label()).toMatchObject(light);
+  await setDark(page, true);
+  await expect.poll(label).toMatchObject({ fixed: false, color: rgb('#1e1e2e') });
+  expect((await label()).ratio).toBeGreaterThan(4.5);
+  await setDark(page, false);
+  await expect.poll(label).toMatchObject(light);
+});
+
 test('turning the plugin off removes the repairs', async ({ page }) => {
   await open(page, { settings });
   await inject(page, CODE);
