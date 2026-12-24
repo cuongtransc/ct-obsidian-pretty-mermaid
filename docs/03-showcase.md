@@ -178,7 +178,7 @@ classDiagram
 ## Features Demonstrated
 
 - **Beautiful Colors**: Official Mermaid color schemes with proper contrast
-- **Clean Typography**: Trebuchet MS font for authentic look
+- **Clean Typography**: Helvetica Neue, with Helvetica and Arial as fallbacks
 - **Smooth Borders**: Rounded corners and professional styling
 - **Perfect Text Rendering**: No broken or cut-off labels
 - **Multiple Diagram Types**: Flowcharts, sequences, Gantt charts, and more

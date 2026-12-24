@@ -1,5 +1,7 @@
 # Pretty Mermaid Plugin Development Plan
 
+> This is the plan the plugin was built from. The cycles below are kept as a record; the commands, test layout and CI sections describe the repository as it is now. For how the plugin works, see `docs/01-architecture.md`.
+
 ## Project Overview
 Pretty Mermaid is an Obsidian plugin that enhances Mermaid diagram rendering with better styling, colors, and smooth appearance. This document outlines our development approach using automated testing with Playwright.
 
@@ -157,7 +159,15 @@ tests/
 │   ├── subgraph-styling.spec.js    # Subgraph palette assertions
 │   ├── color-override.spec.js      # Inline style override semantics
 │   ├── e2e-plugin.spec.js          # Full plugin lifecycle in a browser
-│   └── e2e-css-override.spec.js    # CSS specificity regression (computed styles)
+│   ├── e2e-css-override.spec.js    # CSS specificity regression (computed styles)
+│   ├── user-style-detection.spec.js       # Author style/classDef colors are kept
+│   ├── mermaid-directive-contract.spec.js # Canary: Mermaid marks author styles !important
+│   ├── classdef-contrast.spec.js   # classDef nodes keep readable text
+│   ├── label-contrast-matrix.spec.js      # Label contrast across themes and modes
+│   ├── label-tspan-contrast.spec.js       # Sequence note text contrast
+│   ├── label-clipping.spec.js      # Labels are not truncated
+│   ├── export.spec.js              # SVG/PNG export and save strategies
+│   └── pdf-export.spec.js          # Print layout (one diagram per page)
 ├── playwright.config.ts
 ├── test-server.js                  # Visual fixture server
 └── test-server-color.js            # Color-override fixture server
@@ -198,12 +208,12 @@ mise run clean                # Remove dist/ and node_modules/
 # Development
 mise run dev                  # Watch-mode esbuild
 mise run build                # Production build — depends on typecheck
-mise run ext:install          # Copy dist/ to local Obsidian vaults
+mise run ext:install          # Install dist/ into Obsidian vaults (needs obsidian-plugin-install on PATH)
 
 # Quality
 mise run typecheck            # tsc -noEmit static analysis
 mise run test                 # Full Playwright suite
-mise run test:server          # E2E test server, port 3000
+mise run ci:fast              # Fast check while working: typecheck only
 
 # CI
 mise run ci                   # typecheck + build + test
@@ -230,10 +240,9 @@ npx playwright test --update-snapshots                   # refresh baselines
 6. **Pre-commit**: `mise run ci` runs the full typecheck + build + test pipeline
 
 ### **CI/CD Integration**
-- Run tests on every commit
-- Block merges if visual regressions detected
-- Automatically update screenshots for approved changes
-- Performance monitoring and reporting
+- `.github/workflows/ci.yml`: typecheck, build and the Playwright suite on every pull request and on `main`
+- `.github/workflows/release.yml`: a tag equal to the version in `manifest.json` builds the plugin and publishes `main.js`, `manifest.json` and `styles.css` as a GitHub release (what BRAT installs)
+- `.github/dependabot.yml`: weekly update pull requests for npm packages and GitHub Actions
 
 ---
 
@@ -246,9 +255,11 @@ src/
 ├── main.ts        Plugin lifecycle, post-processor, MutationObservers, palette application
 ├── themes.ts      Color palettes (light/dark), CSS variable + theme CSS generation
 ├── styles.css     Static CSS: layout, base theme rules, dark-mode filter reset, zoom UI
-├── zoom.ts        Hover expand button + fullscreen pan/zoom modal
-├── settings.ts    Settings tab UI (enable/disable, theme picker)
-└── types.ts       PrettyMermaidSettings, ColorPalette
+├── zoom.ts        Hover expand/export buttons + fullscreen pan/zoom modal
+├── export.ts      SVG/PNG export: serialize, rasterize, save, export menu
+├── contrast.ts    Label contrast measurement and repair
+├── settings.ts    Settings tab UI (enable/disable, theme picker, export options)
+└── types.ts       PrettyMermaidSettings, ColorPalette, DOM marker names
 ```
 
 See `docs/01-architecture.md` for the full render-flow and observer architecture.
@@ -302,7 +313,7 @@ See `docs/01-architecture.md` for the full render-flow and observer architecture
 - Performance regression detection
 - Error reporting and analytics
 - User feedback integration
-- Automated dependency updates
+- Automated dependency updates (Dependabot)
 
 ---
 
