@@ -5,7 +5,7 @@ import {
 	VALID_THEMES,
 } from './types';
 import { generateThemeCss, THEME_INKS } from './themes';
-import { enforceLabelContrast, hasAuthorColor } from './contrast';
+import { clearContrastRepairs, enforceLabelContrast, hasAuthorColor } from './contrast';
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
@@ -173,6 +173,7 @@ export default class PrettyMermaidPlugin extends Plugin {
 	private removePrettyMermaidStyles() {
 		const enhancedElements = document.querySelectorAll('.pretty-mermaid-enhanced');
 		enhancedElements.forEach((el) => {
+			clearContrastRepairs(el as HTMLElement);
 			el.removeClass('pretty-mermaid-enhanced');
 			el.removeClass('pretty-mermaid-classic');
 			el.removeClass('pretty-mermaid-monochrome');

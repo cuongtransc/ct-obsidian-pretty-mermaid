@@ -1,24 +1,20 @@
 /**
  * Last line of defense for label readability.
  *
- * Every readability bug this plugin has shipped had one shape: Mermaid emits
- * colors in coordinated pairs (box fill / label fill), the plugin overrides one
- * half through a hand-written selector, and the half it did not enumerate keeps
- * the other theme's value. Adding selectors cannot close that class — the
- * diagram author picks the Mermaid theme supplying the other half, so the pair
- * this stylesheet has to agree with is not knowable when the stylesheet is
- * written. `%%{init: {'theme':'dark'}}%%` inside an Obsidian light vault is
- * unfixable by any static rule.
+ * Label and backdrop colors are coordinated pairs, and they come from more than
+ * one source: the theme variables, the renderer and the diagram author. When one
+ * half is changed without the other, a label can end up unreadable, and no
+ * stylesheet can know every pair in advance.
  *
- * So this pass names no selectors. It measures what was actually rendered —
- * each glyph against the shape behind it — and repairs only what a reader could
+ * So this pass names no renderer markup. It measures what was actually rendered
+ * (each glyph against the shape behind it) and repairs only what a reader could
  * not read. A surface nobody enumerated cannot hide from it.
  */
 
 /** WCAG AA for body text. */
 const MIN_RATIO = 4.5;
 
-/** Marks a fill this pass forced, so a later run can re-measure from scratch. */
+/** Marks a fill this pass forced, so it can be undone. */
 const FIXED_ATTR = 'data-pm-contrast-fixed';
 
 const BACKDROP_TAGS = new Set(['rect', 'circle', 'ellipse', 'polygon', 'path']);
@@ -124,9 +120,28 @@ function pickInk(candidates: Rgb[], bg: Rgb): { ink: Rgb; ratio: number } {
 	return best;
 }
 
-/** Whether the diagram author chose this label's color. None is detected yet. */
+/**
+ * Whether the diagram author chose this label's color: a literal inline `fill`
+ * or `color` on the label or its `text`. A `var(...)` value is the renderer's.
+ */
 export function hasAuthorColor(el: Element): boolean {
-	return false;
+	return [el, el.closest('text')].some((node) => {
+		if (!node) return false;
+		const { style } = node as SVGElement;
+		return ['fill', 'color'].some((prop) => {
+			const value = style.getPropertyValue(prop);
+			return value !== '' && !value.includes('var(');
+		});
+	});
+}
+
+/** Undo every repair under `container`. */
+export function clearContrastRepairs(container: HTMLElement): void {
+	container.querySelectorAll(`[${FIXED_ATTR}]`).forEach((el) => {
+		(el as HTMLElement).style.removeProperty('fill');
+		(el as HTMLElement).style.removeProperty('color');
+		el.removeAttribute(FIXED_ATTR);
+	});
 }
 
 /**
@@ -137,8 +152,8 @@ export function hasAuthorColor(el: Element): boolean {
  * backdrop wins, so a repair still looks like the active theme rather than
  * dropping to raw black or white.
  *
- * Author-styled elements are left alone: a `style` / `classDef` directive sets
- * both halves of the pair, so its colors are the author's call, not a mismatch.
+ * A label `isUserStyled` accepts is left alone: a color the author wrote is the
+ * author's call, even when it is hard to read.
  */
 export function enforceLabelContrast(
 	container: HTMLElement,
@@ -148,13 +163,9 @@ export function enforceLabelContrast(
 	const svg = container.querySelector(':scope > svg');
 	if (!svg) return;
 
-	// Re-measure from Mermaid's own colors, not from a previous run's repair —
+	// Re-measure from the diagram's own colors, not from a previous run's repair:
 	// otherwise a dark-mode toggle would grade this pass against its own output.
-	svg.querySelectorAll(`[${FIXED_ATTR}]`).forEach((el) => {
-		(el as HTMLElement).style.removeProperty('fill');
-		(el as HTMLElement).style.removeProperty('color');
-		el.removeAttribute(FIXED_ATTR);
-	});
+	clearContrastRepairs(container);
 
 	const themeInks: Rgb[] = [];
 	const onLight = parseColor(inks.onLight);
