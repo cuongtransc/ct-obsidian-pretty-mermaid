@@ -34,6 +34,21 @@ test('serialized SVG keeps a font weight that came from a stylesheet', async ({ 
   expect(svgText).toMatch(/font-weight:\s*700/);
 });
 
+test('serialized SVG keeps a per-node author font and the theme font elsewhere', async ({ page }) => {
+  await open(page);
+  await inject(page, 'flowchart TB\n A[Mono] --> B[Plain]\n style A font-family:monospace');
+  const fonts = () => page.evaluate(() => ['A', 'B'].map((id) => {
+    const text = document.querySelector(`[data-id="${id}"] text`);
+    return getComputedStyle(text.querySelector('tspan') || text).fontFamily;
+  }));
+  const live = await fonts();
+  expect(live[0]).toContain('monospace');
+  expect(live[1]).toContain('Helvetica Neue');
+  const svgText = await page.evaluate(() => window.PluginModule.serializeStyledSvg(document.querySelector('.mermaid svg')));
+  await page.setContent(`<!doctype html><body>${svgText}</body>`);
+  expect(await fonts()).toEqual(live);
+});
+
 test('inlineSelfContainedStyles is idempotent and leaves no variable on a live svg', async ({ page }) => {
   await open(page);
   await inject(page, 'flowchart TB\n A[Plain] --> B[Other]');

@@ -57,10 +57,11 @@ function embedComputedStyles(source: SVGSVGElement, target: SVGSVGElement): void
 		}
 	}
 
-	const sample = source.querySelector('text');
-	if (sample) target.style.setProperty('font-family', getComputedStyle(sample).fontFamily);
+	const rootFont = getComputedStyle(source).fontFamily;
+	target.style.setProperty('font-family', rootFont);
 
-	// Bold/italic can come from a stylesheet rather than the SVG itself; without
+	// A label's own font (author or stylesheet) is inlined only where it differs
+	// from the diagram's. Bold/italic can come from a stylesheet rather than the SVG itself; without
 	// copying it the exported text would flatten to normal. Only non-default values
 	// are inlined, so the output isn't bloated.
 	const liveText = source.querySelectorAll('text, tspan');
@@ -68,6 +69,7 @@ function embedComputedStyles(source: SVGSVGElement, target: SVGSVGElement): void
 	for (let i = 0; i < liveText.length && i < targetText.length; i++) {
 		const el = targetText[i] as SVGElement;
 		const cs = getComputedStyle(liveText[i]);
+		if (cs.fontFamily !== rootFont) el.style.setProperty('font-family', cs.fontFamily);
 		if (!el.style.fontWeight && cs.fontWeight !== '400') el.style.setProperty('font-weight', cs.fontWeight);
 		if (!el.style.fontStyle && cs.fontStyle !== 'normal') el.style.setProperty('font-style', cs.fontStyle);
 	}
