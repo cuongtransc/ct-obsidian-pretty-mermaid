@@ -26,3 +26,17 @@ await esbuild.build({
 });
 
 console.log('Test bundle built: tests/e2e/plugin-bundle.js');
+
+// Pele, the renderer Obsidian uses, as a global for pele-page.html.
+await esbuild.build({
+  entryPoints: ['pele'],
+  absWorkingDir: root,
+  bundle: true,
+  outfile: path.join(__dirname, 'pele-bundle.js'),
+  format: 'iife',
+  globalName: 'pele',
+  platform: 'browser',
+  target: 'es2020',
+});
+
+console.log('Test bundle built: tests/e2e/pele-bundle.js');

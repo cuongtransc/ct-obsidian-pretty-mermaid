@@ -1,0 +1,55 @@
+/* Mapping rule copied from Obsidian 1.16.2 app.css (selector `body, .mermaid`). */
+body, .mermaid {
+  --pele-bg: var(--mermaid-background);
+  --pele-fg: var(--mermaid-text-color);
+  --pele-muted: var(--mermaid-muted-color);
+  --pele-line: var(--mermaid-line-color);
+  --pele-surface: var(--mermaid-surface);
+  --pele-surface-alt: var(--mermaid-surface-alt);
+  --pele-border: var(--mermaid-border-color);
+  --pele-accent: var(--mermaid-accent);
+  --pele-critical: var(--mermaid-critical);
+  --pele-error: var(--mermaid-error);
+  --pele-font: var(--font-mermaid);
+  --pele-font-mono: var(--font-monospace);
+  --pele-radius: var(--mermaid-radius);
+  --pele-title-weight: var(--mermaid-title-weight);
+  --pele-heading-weight: var(--mermaid-heading-weight);
+  --pele-bold-weight: var(--mermaid-bold-weight);
+  --pele-series-1: var(--mermaid-color-1);
+  --pele-series-2: var(--mermaid-color-2);
+  --pele-series-3: var(--mermaid-color-3);
+  --pele-series-4: var(--mermaid-color-4);
+  --pele-series-5: var(--mermaid-color-5);
+  --pele-series-6: var(--mermaid-color-6);
+  --pele-series-7: var(--mermaid-color-7);
+  --pele-series-8: var(--mermaid-color-8);
+}
+
+/* Stand-ins for the values Obsidian's own theme gives these variables. */
+body {
+  --mermaid-background: #ffffff;
+  --mermaid-text-color: #222222;
+  --mermaid-muted-color: #5c5c5c;
+  --mermaid-line-color: #222222;
+  --mermaid-surface: #f6f6f6;
+  --mermaid-surface-alt: #e6e6e6;
+  --mermaid-border-color: #bdbdbd;
+  --mermaid-accent: #8a5cf5;
+  --mermaid-critical: #e93147;
+  --mermaid-error: #e93147;
+  --mermaid-radius: 4px;
+  --mermaid-title-weight: 600;
+  --mermaid-heading-weight: 600;
+  --mermaid-bold-weight: 600;
+  --mermaid-color-1: #086ddd;
+  --mermaid-color-2: #ec7500;
+  --mermaid-color-3: #08b94e;
+  --mermaid-color-4: #e93147;
+  --mermaid-color-5: #00bfbc;
+  --mermaid-color-6: #e0ac00;
+  --mermaid-color-7: #7852ee;
+  --mermaid-color-8: #d53984;
+  --font-mermaid: Arial, sans-serif;
+  --font-monospace: monospace;
+}
