@@ -86,6 +86,17 @@ test.describe('Plugin lifecycle on Pele', () => {
     await expect(buttons(page)).toHaveCount(1);
   });
 
+  test('the container gets no inline style that outlives the plugin', async ({ page }) => {
+    await themed(page);
+    const position = () => page.evaluate(() => {
+      const el = document.querySelector('.mermaid');
+      return { computed: getComputedStyle(el).position, inline: el.style.position };
+    });
+    expect(await position()).toEqual({ computed: 'relative', inline: '' });
+    await page.evaluate(() => window.__setSettings({ enabled: false }));
+    expect(await position()).toEqual({ computed: 'static', inline: '' });
+  });
+
   const nothingLeft = async (page) => {
     await page.waitForTimeout(500);
     await expect(enhanced(page)).toHaveCount(0);

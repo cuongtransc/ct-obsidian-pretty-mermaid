@@ -6,8 +6,9 @@
   filter: none !important;
 }
 
-/* Base enhancements for all Mermaid diagrams */
+/* Base enhancements for all Mermaid diagrams. Positioned, to anchor the export button. */
 .pretty-mermaid-enhanced {
+  position: relative;
   border-radius: 8px;
   padding: 16px;
   margin: 16px 0;

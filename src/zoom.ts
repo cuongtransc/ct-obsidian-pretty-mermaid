@@ -18,7 +18,6 @@ export class DiagramButtons {
 			showExportMenu(e, element, provide);
 		});
 
-		element.style.position = 'relative';
 		element.appendChild(dlBtn);
 	}
 }
