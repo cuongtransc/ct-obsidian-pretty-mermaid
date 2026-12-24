@@ -51,12 +51,13 @@ A node the author colored with `style` keeps its color in both rows: Pele writes
 | Variable | Classic light | Source today |
 |---|---|---|
 | `--mermaid-surface` / `--mermaid-border-color` | `#ECECFF` / `#9370DB` | palette entry 1 |
-| `--mermaid-surface-alt` | `#ffffde` | palette entry 2 fill |
+| `--mermaid-surface-alt` | `#ffffde` | the old cluster background (`clusterBkg`) |
+| `--mermaid-background` | `#ffffff` | the container frame's background |
 | `--mermaid-text-color`, `--mermaid-line-color` | `#333333` | `THEME_INKS.classic.onLight` |
 | `--mermaid-color-1` … `-8` | the 8 palette border colors | `THEME_PALETTES` |
 | `--font-mermaid` | `"Helvetica Neue", Helvetica, Arial, sans-serif` | `--pm-font-family` |
 
-Dark mode and Monochrome follow the same mapping from their existing palette rows. `--mermaid-background` is not set: the diagram keeps the note's background. Variables the theme does not set keep Obsidian's values.
+Dark mode and Monochrome follow the same mapping from their existing rows (Monochrome light's alternate surface is `#f3f4f6`). The container frame keeps the border and background `src/styles.css` gives it per theme and mode today, and `--mermaid-background` is set to that same background, so label backdrops match the frame. Variables the theme does not set keep Obsidian's values.
 
 `generateThemeCss(theme, isDark)` returns one rule, `.mermaid.pretty-mermaid-<theme> { … }`, and the plugin injects it in a `<style>` element as today. Mode is chosen as today (`body.theme-dark`), and the theme observer regenerates the rule on a mode switch.
 
@@ -68,7 +69,7 @@ Consequence, accepted: nodes no longer alternate through eight colors. All defau
 
 ### 3. Kept, and re-proved on Pele
 
-- **Label contrast pass** (`src/contrast.ts`): it names no selectors, so it runs unchanged. Its `isUserStyled` argument is replaced: an element is author-styled when it has an inline `fill`, `stroke` or `color` (Pele writes none of its own on shapes or labels; the probe above shows only `rx` on a default rect).
+- **Label contrast pass** (`src/contrast.ts`): it names no selectors, so it runs unchanged. Its `isUserStyled` argument is replaced: a label is author-styled when it, or its `<text>`, has an inline `fill` or `color` that is not a `var(...)` (Pele writes none of its own on labels). Repairs are removed when the plugin is turned off or unloaded.
 - **Export** (`src/export.ts`): an exported file must not depend on Obsidian's variables. `serializeStyledSvg` resolves every `var(...)` to its computed value on the clone (fills, strokes, font) before serializing. PNG export goes through the same string.
 - **Export button** on hover and its menu.
 - **PDF height cap** (`@media print` rule).
@@ -87,12 +88,12 @@ Obsidian 1.15 makes diagrams responsive and adds zoom and pan. `src/zoom.ts` kee
 
 - `pele` (npm, repository `github.com/obsidianmd/pele`) becomes a dev dependency pinned to exactly 1.13.0, added with `ct deps add npm pele@1.13.0 --dev`. The e2e test server serves it from `node_modules`; the CDN `<script>` for Mermaid.js is removed from the test pages, so the suite no longer needs the network.
 - The test page includes the mapping rule Obsidian's `app.css` has on `body, .mermaid`, copied into a fixture with the Obsidian version it came from.
-- Specs deleted with the code they test: `mermaid-directive-contract`, `user-style-detection`, `classdef-contrast`, `color-override`, `e2e-css-override`, `subgraph-styling`, `label-clipping`, `basic`, and the Mermaid.js fixture servers on ports 3000 and 3001.
+- Specs deleted with the code they test: `mermaid-directive-contract`, `user-style-detection`, `classdef-contrast`, `color-override`, `e2e-css-override`, `subgraph-styling`, `label-clipping`, `basic`, `label-contrast-matrix` and `label-tspan-contrast` (both rewritten on Pele as test 4), and the Mermaid.js fixture servers on ports 3000 and 3001.
 - New or rewritten specs, each asserting computed styles on Pele output:
   1. Each theme × mode: a default node's fill, stroke and label color, a cluster's fill, an edge's stroke and the font equal the theme table.
   2. Author colors: a node colored by `style` and one by `classDef` keep their fill, stroke and label color in every theme × mode.
   3. Toggling the plugin off restores Obsidian's values; switching theme or mode changes them without a re-render.
-  4. Contrast: a label on an author-colored dark fill with no author text color is repaired to at least 4.5:1; a readable label is not touched.
+  4. Contrast: a label on an author-colored dark fill with no author text color is repaired to at least 4.5:1; a readable label is not touched. A matrix of eight diagram types × theme × mode has no label under 4.5:1, graded by an oracle independent of the plugin's code.
   5. Export: the serialized SVG contains no `var(`, and its node fill equals the themed fill; PNG export still produces a blob.
   6. Print: the height cap still applies.
   7. A canary that fails when Obsidian's contract changes: with only the mapping rule, setting `--mermaid-surface` on the container changes a default node's fill.

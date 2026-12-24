@@ -22,6 +22,15 @@
 - Commits: conventional prefix, no AI attribution lines, `git commit` in the foreground, never `--no-verify`.
 - Checks that judge every task: `.github/workflows/ci.yml` (typecheck, build, Playwright on the pull request); `mise.toml` `ci:fast` and `ci`; `tsconfig.json` (TypeScript 7 strict defaults); `ct deps add` (package age, `osv-scanner`); the pre-push `ct-leak-guard` (committer identity); `.github/workflows/release.yml` (tag must equal `manifest.json` version).
 
+## Pele 1.13.0 markup the tests rely on
+
+Measured on 2026-12-25 by rendering flowchart, sequence, pie, mindmap and gantt with the Pele file Obsidian 1.16.2 ships:
+
+- No `<style>` element and no `foreignObject` in any of the five; the root carries `xmlns` and a `viewBox`.
+- Colors arrive as presentation attributes (`fill="var(--_s)"`, `fill="var(--pele-series-1,#4c78a8)"`, `font-weight="var(--_tw)"`) or are inherited from the root's inline `style`; a default shape's only inline declaration is `rx:var(--_r)`. Author colors are plain inline declarations (`fill:#b45309;stroke:#7c4a00;`, label `fill:#fff;`).
+- Labels are `<text>`; a multi-line label and a title hold `<tspan>` children.
+- Flowchart edge: `<g class="pele-edge"><path d=…/><path class="pele-marker"/></g>`. Mindmap edge: `<path class="pele-edge">`. Pie slice: `<path class="pele-slice" data-id="One">`. Cluster: `<g class="pele-cluster"><rect fill="var(--_a)" fill-opacity="0.5"/><text class="pele-cluster-label" fill="var(--_m)">`. Sequence note: `<g class="pele-note"><rect/><text class="pele-label">`.
+
 ## Review Focus
 
 1. A community theme or snippet sets `--mermaid-surface` on `.mermaid`: the plugin's theme still wins. Test in Task 2 (`theme survives a snippet on .mermaid`).
@@ -39,7 +48,7 @@
 - Create: `tests/e2e/pele-page.html`, `tests/e2e/obsidian-mermaid-vars.css`, `tests/specs/pele-helpers.js`, `tests/specs/pele-contract.spec.js`
 
 **Interfaces:**
-- Produces: route `GET /pele` (the page), `GET /pele-bundle.js`, `GET /obsidian-mermaid-vars.css`; page globals `window.pele.render(code) -> { svg: string }`, `window.__initPlugin(settings?)`, `window.__injectDiagram(code, opts?)`, `window.__injectPreExistingDiagram(code, delay?)`, `window.__injectEmptyContainer()`, `window.__triggerLeafChange()`, `window.__unloadPlugin()`, `window.__clearDiagrams()`, `window.PluginModule` (unchanged from the existing page).
+- Produces: route `GET /pele` (the page), `GET /pele-bundle.js`, `GET /obsidian-mermaid-vars.css`; page globals `window.pele.render(code) -> { svg: string }`, `window.__initPlugin(settings?)`, `window.__injectDiagram(code, opts?)`, `window.__injectPreExistingDiagram(code, delay?)`, `window.__injectEmptyContainer()`, `window.__setSettings(partial)`, `window.__triggerLeafChange()`, `window.__unloadPlugin()`, `window.__clearDiagrams()`, `window.PluginModule` (unchanged from the existing page).
 - Produces: `tests/specs/pele-helpers.js` exporting `PELE_URL`, `rgb(hex)`, `open(page, {settings, dark})`, `inject(page, code)`, `paint(page, dataId)`.
 
 - [ ] **Step 1: Add the dependency**
@@ -140,7 +149,8 @@ async function paint(page, dataId) {
   return page.evaluate((id) => {
     const node = document.querySelector(`.pele-node[data-id="${id}"]`);
     const shape = node.querySelector('rect, polygon, circle, path');
-    const label = node.querySelector('text');
+    const textEl = node.querySelector('text');
+    const label = textEl.querySelector('tspan') || textEl;
     return {
       fill: getComputedStyle(shape).fill,
       stroke: getComputedStyle(shape).stroke,
@@ -193,16 +203,21 @@ test.describe('Obsidian contract: --mermaid-* variables reach Pele', () => {
 - [ ] **Step 5: Run it to see it fail**
 
 Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/pele-contract.spec.js --workers=1`
-Expected: FAIL, both tests (the `/pele` route answers 404, so `window.pele` is undefined).
+Expected: FAIL, both tests (the `/pele` route answers 404, so `#reading-view` does not exist).
 
 - [ ] **Step 6: Build and serve the harness**
 
 - `tests/e2e/build-test-bundle.mjs`: after the existing build, a second `esbuild.build` with `entryPoints: ['pele']` (resolved from `root`), `bundle: true`, `format: 'iife'`, `globalName: 'pele'`, `platform: 'browser'`, `target: 'es2020'`, `outfile: tests/e2e/pele-bundle.js`.
 - `.gitignore`: add `tests/e2e/pele-bundle.js` next to the existing `plugin-bundle.js` entry (add that one too if it is missing).
 - `tests/e2e/test-server.js`: routes `/pele` (serves `pele-page.html`), `/pele-bundle.js`, `/obsidian-mermaid-vars.css`. Leave the existing routes.
-- `tests/e2e/pele-page.html`: a copy of `tests/e2e/test-page.html` with these changes only: the CDN `<script>` for Mermaid.js is replaced by `<script src="/pele-bundle.js"></script>`; `<link rel="stylesheet" href="/obsidian-mermaid-vars.css">` is added before `/styles.css`; the `mermaid.initialize(...)` line is removed; `renderMermaidSvgInto(mermaidDiv, diagramCode)` parses `window.pele.render(diagramCode).svg` with the same `DOMParser` code and returns a resolved Promise; one new function:
+- `tests/e2e/pele-page.html`: a copy of `tests/e2e/test-page.html` with these changes only: the CDN `<script>` for Mermaid.js is replaced by `<script src="/pele-bundle.js"></script>`; `<link rel="stylesheet" href="/obsidian-mermaid-vars.css">` is added before `/styles.css`; the `mermaid.initialize(...)` line is removed; `renderMermaidSvgInto(mermaidDiv, diagramCode)` parses `window.pele.render(diagramCode).svg` with the same `DOMParser` code and returns a resolved Promise; two new functions (the second sits beside `__initPlugin`, where `pluginInstance` is in scope):
 
 ```js
+window.__setSettings = async function(partial) {
+  Object.assign(pluginInstance.settings, partial);
+  await pluginInstance.saveSettings();
+};
+
 window.__injectEmptyContainer = function() {
   const codeBlock = document.createElement('div');
   codeBlock.className = 'cm-preview-code-block';
@@ -230,7 +245,7 @@ git commit -m "test: render the e2e harness with Pele 1.13.0 and pin the --merma
 ### Task 2: Themes are variable tables; the plugin stops painting
 
 **Files:**
-- Modify: `src/themes.ts`, `src/main.ts`, `src/types.ts`, `src/contrast.ts`, `src/styles.css`, `tests/playwright.config.ts`, `tests/e2e/test-server.js`, `package.json`
+- Modify: `src/themes.ts`, `src/main.ts`, `src/types.ts`, `src/contrast.ts`, `src/styles.css`, `tests/playwright.config.ts`, `tests/e2e/test-server.js`, `package.json`, `mise.toml`
 - Create: `tests/specs/pele-theme.spec.js`
 - Rewrite: `tests/specs/e2e-plugin.spec.js`
 - Delete: `tests/specs/mermaid-directive-contract.spec.js`, `user-style-detection.spec.js`, `classdef-contrast.spec.js`, `color-override.spec.js`, `e2e-css-override.spec.js`, `subgraph-styling.spec.js`, `label-clipping.spec.js`, `basic.spec.ts`, `label-contrast-matrix.spec.js`, `label-tspan-contrast.spec.js` (all under `tests/specs/`); `tests/test-server.js`, `tests/test-server-color.js`, `tests/manual/`, `tests/e2e/test-page.html`
@@ -240,13 +255,14 @@ git commit -m "test: render the e2e harness with Pele 1.13.0 and pin the --merma
 - Produces, in `src/themes.ts`: `THEME_VARIABLES: Record<PrettyMermaidSettings['theme'], { light: Record<string, string>; dark: Record<string, string> }>` (keys are CSS variable names), `getThemeVariables(theme, isDark = isDarkMode()): Record<string, string>`, `generateThemeCss(theme, isDark = isDarkMode()): string`, and the unchanged `THEME_INKS`, `isDarkMode`. Removed exports: `THEME_PALETTES`, `getActivePalette`, `getMermaidThemeVariables`.
 - Produces, in `src/contrast.ts`: `export function hasAuthorColor(el: Element): boolean`, a stub returning `false` in this task (Task 3 implements it).
 
-Theme values (every theme also sets `--font-mermaid: "Helvetica Neue", Helvetica, Arial, sans-serif`; no other variable is set):
+Theme values (every theme also sets `--font-mermaid: "Helvetica Neue", Helvetica, Arial, sans-serif`; no other variable is set). `--mermaid-background` equals the container frame's background, which `src/styles.css` already sets per theme and mode:
 
 | Variable | classic light | classic dark | monochrome light | monochrome dark |
 |---|---|---|---|---|
+| `--mermaid-background` | `#ffffff` | `#1e1e2e` | `#f9fafb` | `#1f2937` |
 | `--mermaid-surface` | `#ECECFF` | `#2A2A4A` | `#ffffff` | `#374151` |
 | `--mermaid-border-color` | `#9370DB` | `#B39DDB` | `#6b7280` | `#9ca3af` |
-| `--mermaid-surface-alt` | `#ffffde` | `#3A3A20` | `#f9fafb` | `#3f4756` |
+| `--mermaid-surface-alt` | `#ffffde` | `#3A3A20` | `#f3f4f6` | `#3f4756` |
 | `--mermaid-text-color` | `#333333` | `#e0e0e0` | `#374151` | `#f3f4f6` |
 | `--mermaid-line-color` | `#333333` | `#e0e0e0` | `#374151` | `#f3f4f6` |
 | `--mermaid-color-1` … `-8` | `#9370DB #aaaa33 #4CAF50 #FF9800 #E91E63 #2196F3 #FFC107 #9C27B0` | `#B39DDB #D4D466 #66BB6A #FFB74D #F06292 #64B5F6 #FFD54F #CE93D8` | `#6b7280 #4b5563 #374151 #6b7280 #9ca3af #4b5563 #374151 #9ca3af` | `#9ca3af #d1d5db #e5e7eb #6b7280 #9ca3af #d1d5db #e5e7eb #6b7280` |
@@ -262,18 +278,18 @@ const PIE = 'pie title Share\n "One" : 40\n "Two" : 35\n "Three" : 25';
 
 const THEMES = {
   classic: {
-    light: { surface: '#ECECFF', border: '#9370DB', alt: '#ffffde', ink: '#333333', series: ['#9370DB', '#aaaa33', '#4CAF50', '#FF9800', '#E91E63', '#2196F3', '#FFC107', '#9C27B0'] },
-    dark: { surface: '#2A2A4A', border: '#B39DDB', alt: '#3A3A20', ink: '#e0e0e0', series: ['#B39DDB', '#D4D466', '#66BB6A', '#FFB74D', '#F06292', '#64B5F6', '#FFD54F', '#CE93D8'] },
+    light: { bg: '#ffffff', surface: '#ECECFF', border: '#9370DB', alt: '#ffffde', ink: '#333333', series: ['#9370DB', '#aaaa33', '#4CAF50', '#FF9800', '#E91E63', '#2196F3', '#FFC107', '#9C27B0'] },
+    dark: { bg: '#1e1e2e', surface: '#2A2A4A', border: '#B39DDB', alt: '#3A3A20', ink: '#e0e0e0', series: ['#B39DDB', '#D4D466', '#66BB6A', '#FFB74D', '#F06292', '#64B5F6', '#FFD54F', '#CE93D8'] },
   },
   monochrome: {
-    light: { surface: '#ffffff', border: '#6b7280', alt: '#f9fafb', ink: '#374151', series: ['#6b7280', '#4b5563', '#374151', '#6b7280', '#9ca3af', '#4b5563', '#374151', '#9ca3af'] },
-    dark: { surface: '#374151', border: '#9ca3af', alt: '#3f4756', ink: '#f3f4f6', series: ['#9ca3af', '#d1d5db', '#e5e7eb', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#6b7280'] },
+    light: { bg: '#f9fafb', surface: '#ffffff', border: '#6b7280', alt: '#f3f4f6', ink: '#374151', series: ['#6b7280', '#4b5563', '#374151', '#6b7280', '#9ca3af', '#4b5563', '#374151', '#9ca3af'] },
+    dark: { bg: '#1f2937', surface: '#374151', border: '#9ca3af', alt: '#3f4756', ink: '#f3f4f6', series: ['#9ca3af', '#d1d5db', '#e5e7eb', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#6b7280'] },
   },
 };
 
 const settings = (theme, enabled = true) => ({ enabled, theme, exportScale: 2, exportFolder: '' });
 const clusterFill = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.pele-cluster rect')).fill);
-const edgeStroke = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.pele-edge path')).stroke);
+const edgeStroke = (page) => page.evaluate(() => getComputedStyle(document.querySelector('.pele-edge path:not(.pele-marker)')).stroke);
 
 for (const theme of Object.keys(THEMES)) {
   for (const mode of ['light', 'dark']) {
@@ -289,6 +305,8 @@ for (const theme of Object.keys(THEMES)) {
       expect(a.font).toContain('Helvetica Neue');
       expect(await clusterFill(page)).toBe(rgb(want.alt));
       expect(await edgeStroke(page)).toBe(rgb(want.ink));
+      const frame = await page.evaluate(() => getComputedStyle(document.querySelector('.pretty-mermaid-enhanced')).backgroundColor);
+      expect(frame).toBe(rgb(want.bg));
     });
 
     test(`${theme} ${mode}: author colors are kept`, async ({ page }) => {
@@ -301,7 +319,7 @@ for (const theme of Object.keys(THEMES)) {
     test(`${theme} ${mode}: pie slices use the theme series`, async ({ page }) => {
       await open(page, { settings: settings(theme), dark: mode === 'dark' });
       await inject(page, PIE);
-      const fills = await page.evaluate(() => [...document.querySelectorAll('.pele-slice')].map((s) => getComputedStyle(s.matches('path') ? s : s.querySelector('path')).fill));
+      const fills = await page.evaluate(() => [...document.querySelectorAll('.pele-slice')].map((s) => getComputedStyle(s).fill));
       expect(fills.length).toBe(3);
       for (const f of fills) expect(want.series.map(rgb)).toContain(f);
     });
@@ -313,6 +331,25 @@ test('disabled plugin leaves Obsidian\'s values', async ({ page }) => {
   await inject(page, FLOW);
   expect((await paint(page, 'A')).fill).toBe(rgb('#f6f6f6'));
   expect(await page.locator('.pretty-mermaid-enhanced').count()).toBe(0);
+});
+
+test('turning the plugin off restores Obsidian\'s values without a re-render', async ({ page }) => {
+  await open(page, { settings: settings('classic') });
+  await inject(page, FLOW);
+  await page.evaluate(() => { document.querySelector('.mermaid svg').setAttribute('data-same', '1'); });
+  await page.evaluate(() => window.__setSettings({ enabled: false }));
+  await expect.poll(async () => (await paint(page, 'A')).fill).toBe(rgb('#f6f6f6'));
+  expect(await page.locator('.pretty-mermaid-enhanced').count()).toBe(0);
+  expect(await page.locator('.mermaid svg[data-same="1"]').count()).toBe(1);
+});
+
+test('changing the theme setting re-themes without a re-render', async ({ page }) => {
+  await open(page, { settings: settings('classic') });
+  await inject(page, FLOW);
+  await page.evaluate(() => { document.querySelector('.mermaid svg').setAttribute('data-same', '1'); });
+  await page.evaluate(() => window.__setSettings({ theme: 'monochrome' }));
+  await expect.poll(async () => (await paint(page, 'A')).fill).toBe(rgb('#ffffff'));
+  expect(await page.locator('.mermaid svg[data-same="1"]').count()).toBe(1);
 });
 
 test('mode switch re-themes without a re-render', async ({ page }) => {
@@ -357,11 +394,11 @@ In `src/themes.ts`: add `THEME_VARIABLES` with the table above, `getThemeVariabl
 - `src/main.ts`: delete `markUserStyledElements`, `isUserStyled`, `applyMultiColorElements`, `colorElements`, `colorFlowchartNodes`, `colorGanttTasks`, `fixLabelClipping`. `enhanceMermaidDiagram` keeps, in order: the enhanced-class guard, the svg-ready wait, the two `addClass` calls, `applyMermaidTheme()`, `enforceLabelContrast(element, THEME_INKS[this.settings.theme], hasAuthorColor)`, the two button calls. Update the imports.
 - `src/contrast.ts`: add `export function hasAuthorColor(el: Element): boolean { return false; }` and remove `foreignObject` handling from `collectCarriers` (Pele draws labels as `<text>`).
 - `src/types.ts`: delete `ColorPalette`, `ThemePalettes`, `USER_STYLED_ATTR`, `USER_SCAN_ATTR`.
-- `src/styles.css`: delete every rule whose selector targets diagram content (all `.pretty-mermaid-classic …`, `.pretty-mermaid-monochrome …` and `.theme-dark …` descendant rules, and `--pm-font-family`). Keep the container frame rules on `.pretty-mermaid-enhanced`, the button and modal rules, and the `@media print` block unchanged.
+- `src/styles.css`: keep exactly these rules and delete every other one: `.theme-dark .pretty-mermaid-enhanced > svg` (filter guard); `.pretty-mermaid-enhanced` (minus the `--pm-font-family` declaration), `.pretty-mermaid-enhanced:hover`, `.pretty-mermaid-enhanced svg`; the four frame rules `.pretty-mermaid-enhanced.pretty-mermaid-classic` (minus its `font-family` and `font-size`), `.theme-dark .pretty-mermaid-classic`, `.pretty-mermaid-enhanced.pretty-mermaid-monochrome`, `.theme-dark .pretty-mermaid-monochrome` (each with only its `border`/`border-color` and `background`); every button and modal rule; the `@media print` block. The two `foreignObject` rules go.
 
 - [ ] **Step 5: Remove the Mermaid.js harness**
 
-Delete the files listed under "Delete". `tests/playwright.config.ts`: keep only the port 3002 server. `tests/e2e/test-server.js`: drop the `/` route. `package.json`: remove the `test:server` script.
+Delete the files listed under "Delete". `tests/playwright.config.ts`: keep only the port 3002 server and make its readiness `url` `http://localhost:3002/pele` (Playwright waits for a 2xx–403 answer on that URL; `/` will answer 404). `mise.toml`: correct the two task comments that say a spec reads `dist/main.js`. `tests/e2e/test-server.js`: drop the `/` route. `package.json`: remove the `test:server` script.
 
 - [ ] **Step 6: Rewrite `tests/specs/e2e-plugin.spec.js`**
 
@@ -418,6 +455,7 @@ test.describe('Plugin lifecycle on Pele', () => {
   test('unload removes classes and the theme rule', async ({ page }) => {
     await page.evaluate((c) => window.__injectDiagram(c, { mermaidDivDelay: 10, svgRenderDelay: 10 }), FLOW);
     await expect(enhanced(page)).toHaveCount(1);
+    await expect(page.locator('style#pretty-mermaid-theme-classic')).toHaveCount(1);
     await page.evaluate(() => window.__unloadPlugin());
     await expect(enhanced(page)).toHaveCount(0);
     expect(await page.locator('style[id^="pretty-mermaid-theme-"]').count()).toBe(0);
@@ -428,7 +466,7 @@ test.describe('Plugin lifecycle on Pele', () => {
 
 - [ ] **Step 7: Keep `tests/specs/export.spec.js` running on the new page**
 
-Change its page URL to `PELE_URL` (import it from `./pele-helpers`). Delete its first five tests (the ones named `produces a standalone SVG with inline palette colors…`, `serialized SVG embeds a concrete resolved font-family…`, `serialized SVG preserves computed font-weight…`, and the two `inlineSelfContainedStyles…` tests); Task 4 replaces them. If a remaining test selects a Mermaid.js element, change that selector to `svg` or `text`.
+The file has no `beforeEach`: each test opens the page itself. Change every `page.goto('http://localhost:3002')` to `page.goto(PELE_URL)` (import it from `./pele-helpers`). Delete its first five tests (the ones named `produces a standalone SVG with inline palette colors…`, `serialized SVG embeds a concrete resolved font-family…`, `serialized SVG preserves computed font-weight…`, and the two `inlineSelfContainedStyles…` tests); Task 4 replaces them. If a remaining test selects a Mermaid.js element, change that selector to `svg` or `text`.
 
 - [ ] **Step 8: Run the specs to see them pass**
 
@@ -440,7 +478,7 @@ If `pie slices use the theme series` fails because Pele 1.13.0 does not paint sl
 - [ ] **Step 9: Commit**
 
 ```bash
-git add -A src tests package.json
+git add -A src tests package.json mise.toml
 git commit -m "feat!: theme diagrams through --mermaid-* variables; stop painting SVG elements"
 ```
 
@@ -449,12 +487,13 @@ git commit -m "feat!: theme diagrams through --mermaid-* variables; stop paintin
 ### Task 3: Label contrast on Pele
 
 **Files:**
-- Modify: `src/contrast.ts`
+- Modify: `src/contrast.ts`, `src/main.ts`
 - Create: `tests/specs/pele-contrast.spec.js`
 
 **Interfaces:**
-- Consumes: `hasAuthorColor` stub and `enforceLabelContrast(container, inks, isUserStyled)` (unchanged signature); attribute `data-pm-contrast-fixed` set on a repaired label.
-- Produces: `hasAuthorColor(el: Element): boolean`, true when `el` or its nearest `text` ancestor has an inline `fill` or `color`, not counting a label carrying `data-pm-contrast-fixed`.
+- Consumes: `hasAuthorColor` stub and `enforceLabelContrast(container, inks, isUserStyled)` (unchanged signature); attribute `data-pm-contrast-fixed` set on a repaired label; `window.__setSettings` (Task 1).
+- Produces: `hasAuthorColor(el: Element): boolean`, true when `el` or its nearest `text` ancestor has an inline `fill` or `color` whose value does not contain `var(`. (A repair is also an inline `fill`, but `enforceLabelContrast` clears its own repairs before grading, so the predicate never sees one.)
+- Produces: `clearContrastRepairs(container: HTMLElement): void` in `src/contrast.ts`: removes the inline `fill` / `color` and the `data-pm-contrast-fixed` attribute from every repaired label under `container`. `enforceLabelContrast` uses it for its own reset; `removePrettyMermaidStyles` in `src/main.ts` calls it for each enhanced element before removing the classes.
 
 - [ ] **Step 1: Write the failing spec `tests/specs/pele-contrast.spec.js`**
 
@@ -462,12 +501,14 @@ git commit -m "feat!: theme diagrams through --mermaid-* variables; stop paintin
 const { test, expect } = require('@playwright/test');
 const { rgb, open, inject, paint } = require('./pele-helpers');
 
-// D: dark author fill, no author text color (unreadable with the theme's dark ink).
+// D: dark author fill, no author text color (unreadable with the light theme's ink).
 // L: dark author fill with a deliberately low-contrast author text color.
+// Y: pale author fill, no author text color (unreadable only with the dark theme's ink).
 // P: default node, readable as themed.
-const CODE = 'flowchart TB\n D[Dark] --> L[Low]\n L --> P[Plain]\n style D fill:#1f2937,stroke:#111827\n style L fill:#1f2937,stroke:#111827,color:#4b5563';
+const CODE = 'flowchart TB\n D[Dark] --> L[Low]\n L --> Y[Pale]\n Y --> P[Plain]\n style D fill:#1f2937,stroke:#111827\n style L fill:#1f2937,stroke:#111827,color:#4b5563\n style Y fill:#fef3c7,stroke:#92400e';
 const settings = { enabled: true, theme: 'classic', exportScale: 2, exportFolder: '' };
 const fixed = (page, id) => page.evaluate((i) => document.querySelector(`.pele-node[data-id="${i}"] [data-pm-contrast-fixed]`) !== null, id);
+const setDark = (page, on) => page.evaluate((v) => document.body.classList.toggle('theme-dark', v), on);
 
 test('a label on an author fill with no author text color is repaired', async ({ page }) => {
   await open(page, { settings });
@@ -483,39 +524,119 @@ test('an author text color is never repainted', async ({ page }) => {
   expect(await fixed(page, 'L')).toBe(false);
 });
 
-test('a readable themed label is not touched', async ({ page }) => {
+test('a readable label is not touched', async ({ page }) => {
   await open(page, { settings });
   await inject(page, CODE);
   expect((await paint(page, 'P')).text).toBe(rgb('#333333'));
   expect(await fixed(page, 'P')).toBe(false);
+  expect(await fixed(page, 'Y')).toBe(false);
 });
 
-test('repair is redone after a mode switch', async ({ page }) => {
+test('repairs are re-graded on every mode switch', async ({ page }) => {
   await open(page, { settings });
   await inject(page, CODE);
-  await page.evaluate(() => document.body.classList.add('theme-dark'));
+  await setDark(page, true);
   await expect.poll(async () => (await paint(page, 'P')).fill).toBe(rgb('#2A2A4A'));
+  await expect.poll(() => fixed(page, 'Y')).toBe(true);
+  expect((await paint(page, 'Y')).text).toBe(rgb('#333333'));
+  expect(await fixed(page, 'D')).toBe(false);
   expect((await paint(page, 'D')).text).toBe(rgb('#e0e0e0'));
   expect((await paint(page, 'L')).text).toBe(rgb('#4b5563'));
+  await setDark(page, false);
+  await expect.poll(() => fixed(page, 'D')).toBe(true);
+  expect(await fixed(page, 'Y')).toBe(false);
 });
+
+test('turning the plugin off removes the repairs', async ({ page }) => {
+  await open(page, { settings });
+  await inject(page, CODE);
+  expect(await fixed(page, 'D')).toBe(true);
+  await page.evaluate(() => window.__setSettings({ enabled: false }));
+  await expect.poll(() => fixed(page, 'D')).toBe(false);
+  expect((await paint(page, 'D')).text).toBe(rgb('#222222'));
+});
+
+test('unloading the plugin removes the repairs', async ({ page }) => {
+  await open(page, { settings });
+  await inject(page, CODE);
+  await page.evaluate(() => window.__unloadPlugin());
+  await expect.poll(() => fixed(page, 'D')).toBe(false);
+  expect((await paint(page, 'D')).text).toBe(rgb('#222222'));
+});
+
+// Readability across diagram types, graded by an oracle that shares no code with
+// src/contrast.ts: the browser's own hit-testing finds what is painted under each glyph.
+const TYPES = {
+  flowchart: 'flowchart TB\n subgraph SG[Group]\n A[One] -->|label| B[Two]\n end\n B --> C{Choice}',
+  sequence: 'sequenceDiagram\n participant A\n participant B\n A->>B: request\n Note over A,B: a note\n B-->>A: reply',
+  class: 'classDiagram\n class Animal {\n +String name\n +eat()\n }\n Animal <|-- Dog',
+  state: 'stateDiagram-v2\n [*] --> Idle\n Idle --> Busy : start\n Busy --> [*]',
+  gantt: 'gantt\n title Plan\n section One\n Done task :done, a1, 2026-01-01, 3d\n Active task :active, a2, after a1, 3d\n Critical task :crit, a3, after a2, 2d',
+  pie: 'pie title Share\n "One" : 40\n "Two" : 35\n "Three" : 25',
+  er: 'erDiagram\n CUSTOMER ||--o{ ORDER : places\n CUSTOMER {\n string name\n }',
+  mindmap: 'mindmap\n root((Root))\n  Branch one\n  Branch two',
+};
+
+async function unreadable(page) {
+  return page.evaluate(() => {
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(',').map(Number); return p.length > 3 && p[3] === 0 ? null : p.slice(0, 3); };
+    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+    const frame = document.querySelector('.pretty-mermaid-enhanced');
+    const bad = [];
+    for (const text of frame.querySelectorAll('svg text')) {
+      const carriers = text.querySelectorAll('tspan').length ? [...text.querySelectorAll('tspan')] : [text];
+      for (const el of carriers) {
+        if (!el.textContent.trim()) continue;
+        el.scrollIntoView({ block: 'center' });
+        const box = el.getBoundingClientRect();
+        const fg = parse(getComputedStyle(el).fill);
+        if (!fg || box.width === 0) continue;
+        let bg = parse(getComputedStyle(frame).backgroundColor);
+        for (const under of document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)) {
+          if (!frame.contains(under) || under.closest('text') || under.tagName === 'svg' || under.tagName === 'g') continue;
+          const fill = under instanceof SVGElement ? parse(getComputedStyle(under).fill) : null;
+          if (fill) { bg = fill; break; }
+        }
+        const r = ratio(fg, bg);
+        if (r < 4.5) bad.push(`${el.textContent.trim()}: ${r.toFixed(2)}`);
+      }
+    }
+    return bad;
+  });
+}
+
+for (const theme of ['classic', 'monochrome']) {
+  for (const dark of [false, true]) {
+    for (const [name, code] of Object.entries(TYPES)) {
+      test(`readable labels: ${name}, ${theme}, ${dark ? 'dark' : 'light'}`, async ({ page }) => {
+        await open(page, { settings: { ...settings, theme }, dark });
+        await inject(page, code);
+        expect(await unreadable(page)).toEqual([]);
+      });
+    }
+  }
+}
 ```
 
 - [ ] **Step 2: Run it to see it fail**
 
 Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/pele-contrast.spec.js --workers=1`
-Expected: FAIL on `an author text color is never repainted` (text is `rgb(224, 224, 224)`, not `rgb(75, 85, 99)`). The other three may already pass.
+Expected: FAIL on at least `an author text color is never repainted` (text is `rgb(224, 224, 224)`, not `rgb(75, 85, 99)`), `repairs are re-graded on every mode switch` (same assertion on L), `turning the plugin off removes the repairs` and `unloading the plugin removes the repairs` (D stays fixed). Note which `readable labels` cases fail, if any.
 
-- [ ] **Step 3: Implement `hasAuthorColor` in `src/contrast.ts`** as defined under Interfaces. Update the file's comments that describe Mermaid.js or `foreignObject`.
+- [ ] **Step 3: Implement `hasAuthorColor` and `clearContrastRepairs`** as defined under Interfaces, and the call from `removePrettyMermaidStyles`. Update the file's comments that describe Mermaid.js or `foreignObject`.
 
 - [ ] **Step 4: Run the spec to see it pass**
 
-Run: the command of Step 2. Expected: 4 passed. Then `mise run ci:fast`: exit 0.
+Run: the command of Step 2. Expected: 0 failed. Then `mise run ci:fast`: exit 0.
+
+A `readable labels` case that still fails is fixed in `src/contrast.ts` only when the label sits on a filled shape the pass missed. If the label has no filled shape under it (text on the frame itself in a theme whose ink is unreadable there), or the fix would need a Pele class name, stop and report the case with its ratio; do not lower 4.5 and do not delete the case.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/contrast.ts tests/specs/pele-contrast.spec.js
-git commit -m "fix: label contrast pass honours author text colors on Pele"
+git add src/contrast.ts src/main.ts tests/specs/pele-contrast.spec.js
+git commit -m "fix: label contrast pass honours author text colors on Pele and cleans up its repairs"
 ```
 
 ---
@@ -531,14 +652,15 @@ git commit -m "fix: label contrast pass honours author text colors on Pele"
 
 `resolveCssVars` rules: every `var(--name)` or `var(--name, fallback)` becomes `lookup('--name')` when that is non-empty after trimming, else the fallback (itself resolved by the same rules, so fallbacks nest), else the empty string. Parentheses are matched by depth, not by regex. The result never contains `var(`.
 
-`serializeStyledSvg` on the clone, in this order: (1) for each element, paired by document order with the live element, every attribute value and the `style` attribute containing `var(` is passed through `resolveCssVars` with `lookup = (n) => getComputedStyle(liveElement).getPropertyValue(n)`; (2) every `<style>` child's text is resolved the same way against the live `<svg>`; (3) every custom-property declaration (`--…`) is removed from every inline `style`; (4) `font-family` on the clone root is set to the computed font family of the first live `<text>`; (5) the existing size, `xmlns` and non-default `font-weight` / `font-style` inlining stays. The `<style data-pm-embedded>` element and the Mermaid.js selectors go. `inlineSelfContainedStyles(svg)` applies steps 1 to 4 to the live svg itself.
+`serializeStyledSvg` on the clone, in this order: (1) for each element, paired by document order with the live element, every attribute value and the `style` attribute containing `var(` is passed through `resolveCssVars` with `lookup = (n) => getComputedStyle(liveElement).getPropertyValue(n)`; (2) every custom-property declaration (`--…`) is removed from every inline `style` (Pele 1.13.0 emits no `<style>` element, so there is no stylesheet text to resolve); (3) `font-family` on the clone root is set to the computed font family of the first live `<text>`; (4) the existing non-default `font-weight` / `font-style` inlining on `<text>` and `<tspan>` stays; (5) the existing size and `xmlns` handling stays. The `<style data-pm-embedded>` element and the Mermaid.js selectors go. `inlineSelfContainedStyles(svg)` applies steps 1 to 4 to the live svg itself. Save paths, name dedupe and the `Export failed: <message>` notice are not changed by this task.
 
-- [ ] **Step 1: Write the failing tests** at the top of `tests/specs/export.spec.js` (it already opens `PELE_URL` and initialises the plugin in `beforeEach`; reuse that):
+- [ ] **Step 1: Write the failing tests** at the top of `tests/specs/export.spec.js` (each test opens the page itself with the `open` helper, which also initialises the plugin with its default settings):
 
 ```js
-const { rgb, inject } = require('./pele-helpers');
+const { rgb, open, inject } = require('./pele-helpers');
 
 test('resolveCssVars: plain, fallback, nested fallback, undefined', async ({ page }) => {
+  await open(page);
   const out = await page.evaluate(() => {
     const table = { '--a': '#111111', '--b': ' #222222 ' };
     const f = (s) => window.PluginModule.resolveCssVars(s, (n) => table[n] || '');
@@ -548,6 +670,7 @@ test('resolveCssVars: plain, fallback, nested fallback, undefined', async ({ pag
 });
 
 test('serialized SVG holds the themed colors and no CSS variable', async ({ page }) => {
+  await open(page);
   await inject(page, 'flowchart TB\n A[Plain] --> B[Styled]\n style B fill:#0f766e,stroke:#134e4a,color:#fff');
   const svgText = await page.evaluate(() => window.PluginModule.serializeStyledSvg(document.querySelector('.mermaid svg')));
   expect(svgText).not.toContain('var(');
@@ -561,7 +684,16 @@ test('serialized SVG holds the themed colors and no CSS variable', async ({ page
   expect(font).toContain('Helvetica Neue');
 });
 
+test('serialized SVG keeps a font weight that came from a stylesheet', async ({ page }) => {
+  await open(page);
+  await page.addStyleTag({ content: '.mermaid svg text { font-weight: 700; }' });
+  await inject(page, 'flowchart TB\n A[Plain] --> B[Other]');
+  const svgText = await page.evaluate(() => window.PluginModule.serializeStyledSvg(document.querySelector('.mermaid svg')));
+  expect(svgText).toMatch(/font-weight:\s*700/);
+});
+
 test('inlineSelfContainedStyles is idempotent and leaves no variable on a live svg', async ({ page }) => {
+  await open(page);
   await inject(page, 'flowchart TB\n A[Plain] --> B[Other]');
   const out = await page.evaluate(() => {
     const svg = document.querySelector('.mermaid svg');
@@ -592,7 +724,10 @@ Add a stub `export function resolveCssVars(text: string, lookup: (name: string) 
 - [ ] **Step 2: Run to see them fail**
 
 Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/export.spec.js --workers=1`
-Expected: the three new tests FAIL (`resolveCssVars` returns `''`; the serialized text contains `var(`); the saved-file tests below them still pass.
+Expected: `resolveCssVars…`, `serialized SVG holds…` and `inlineSelfContainedStyles…` FAIL (`resolveCssVars` returns `''`; the serialized text contains `var(`); `serialized SVG keeps a font weight…` and the saved-file tests may already pass.
+
+Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/pele-theme.spec.js --workers=1 -g "renderer markup"`
+Expected: FAIL, naming `export.ts`.
 
 - [ ] **Step 3: Implement `resolveCssVars`, then `serializeStyledSvg` and `inlineSelfContainedStyles`** per the rules above. Then run `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/pele-theme.spec.js --workers=1 -g "renderer markup"`: it must pass; if another `src/` file trips it, remove the renderer name there.
 
@@ -603,7 +738,7 @@ Run: the command of Step 2. Expected: 0 failed, including `rasterizes to a PNG w
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/export.ts src/main.ts tests/specs/export.spec.js
+git add -A src tests
 git commit -m "feat: exported SVG and PNG resolve theme variables to concrete values"
 ```
 
@@ -620,7 +755,8 @@ git commit -m "feat: exported SVG and PNG resolve theme variables to concrete va
 - [ ] **Step 1: Write the failing test** in `tests/specs/export.spec.js`, replacing the test named `hover expand/download buttons do not accumulate across refresh (active-leaf-change)`:
 
 ```js
-test('a diagram gets one export button and no expand button', async ({ page }) => {
+test('a diagram gets one visible export control and nothing else', async ({ page }) => {
+  await open(page);
   await inject(page, 'flowchart TD\n A[Start] --> B[End]');
   await page.evaluate(() => window.__triggerLeafChange());
   await page.waitForTimeout(300);
@@ -628,15 +764,17 @@ test('a diagram gets one export button and no expand button', async ({ page }) =
   await expect(page.locator('.pretty-mermaid-expand-btn')).toHaveCount(0);
   const right = await page.evaluate(() => getComputedStyle(document.querySelector('.pretty-mermaid-download-btn')).right);
   expect(right).toBe('8px');
+  await page.locator('.mermaid').first().hover();
+  await expect(page.locator('.pretty-mermaid-download-btn')).toHaveCSS('opacity', '1');
 });
 ```
 
 - [ ] **Step 2: Run to see it fail**
 
-Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/export.spec.js --workers=1 -g "one export button"`
+Run: `./node_modules/.bin/playwright test --config tests/playwright.config.ts tests/specs/export.spec.js --workers=1 -g "one visible export control"`
 Expected: FAIL, `.pretty-mermaid-expand-btn` count is 1.
 
-- [ ] **Step 3: Remove the modal.** `src/zoom.ts` per Interfaces; `src/main.ts` uses `DiagramButtons`, drops the `addExpandButton` call and the `close()` call in `onunload`; `src/styles.css` loses the `.pretty-mermaid-expand-btn`, `.pretty-mermaid-zoom-*` and modal rules, and `.pretty-mermaid-download-btn` gets `right: 8px`. The hover rule on `.pretty-mermaid-zoomable` stays for the download button.
+- [ ] **Step 3: Remove the modal.** `src/zoom.ts` per Interfaces; `src/main.ts` uses `DiagramButtons`, drops the `addExpandButton` call and the `close()` call in `onunload`; `src/styles.css` loses the `.pretty-mermaid-expand-btn`, `.pretty-mermaid-zoom-*` and modal rules, and `.pretty-mermaid-download-btn` gets `right: 8px`. `addExportButton` now adds the class `pretty-mermaid-zoomable` to the container itself, before its early return (today only the deleted `addExpandButton` adds it, and the button is `opacity: 0` without the `.pretty-mermaid-zoomable:hover` rule, which stays).
 
 - [ ] **Step 4: Run to see it pass**
 
@@ -663,8 +801,8 @@ git commit -m "feat!: drop the zoom modal; Obsidian 1.15 zooms and pans diagrams
 
 - [ ] **Step 3: Check the claims the documents make**
 
-Run: `grep -rnE "multi-color|zoom modal|expand button|foreignObject|cdn.jsdelivr|test-server-color|localhost:300[01]" README.md docs/01-architecture.md docs/03-showcase.md CLAUDE.md tests mise.toml package.json`
-Expected: no output (exit 1). `docs/02-development-plan.md` is the historical plan and is not edited.
+Run: `grep -nEi "multi-color|alternat(e|ing) (node )?colors|expand button|foreignObject|label clipping|test-page\.html|cdn\.jsdelivr" README.md docs/01-architecture.md docs/03-showcase.md CLAUDE.md; grep -rnE "cdn\.jsdelivr|test-server-color|localhost:300[01]|test-page\.html" tests mise.toml package.json`
+Expected: no output from either command. `docs/02-development-plan.md` is the historical plan and is not edited.
 
 - [ ] **Step 4: The print cap still applies**
 
