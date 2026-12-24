@@ -1,5 +1,5 @@
 ### Requirement: Detect user-styled SVG elements before theme application
-> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the plugin no longer detects or marks author-styled elements; the renderer keeps author colors.
+> Superseded in 2.0.0 by docs/superpowers/specs/2026-12-25-pele-theme-design.md: the plugin no longer marks author-styled elements to protect their fill and stroke, which the renderer keeps; it only checks for author label colors in the contrast pass.
 
 The plugin SHALL scan all SVG elements within a Mermaid diagram for inline `fill`, `stroke`, or `color` declarations **whose priority is `!important`**, before adding any theme classes or applying multi-color styles. Each such element SHALL be marked with a `data-pm-user-styled` attribute.
 

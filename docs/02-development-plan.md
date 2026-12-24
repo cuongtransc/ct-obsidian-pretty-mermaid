@@ -146,31 +146,22 @@ Each cycle focuses on a specific feature set with automated verification to ensu
 ### **Test Structure**
 ```
 tests/
-├── fixtures/                       # Sample Mermaid markdown for visual tests
-├── manual/                         # Manual reproduction scenarios
-├── e2e/                            # E2E harness (build + Obsidian mock)
-│   ├── build-test-bundle.mjs       # esbuild: bundles src/main.ts with shim
-│   ├── obsidian-shim.js            # Compile-time `require('obsidian')` mock
+├── e2e/                            # E2E harness (Pele + Obsidian mock)
+│   ├── build-test-bundle.mjs       # esbuild: bundles src/main.ts with the shim, and pele
+│   ├── obsidian-mermaid-vars.css   # Obsidian's --mermaid-* to --pele-* mapping rule
 │   ├── obsidian-mock.js            # Runtime DOM helpers (addClass, etc.)
-│   ├── test-page.html              # Obsidian render-lifecycle simulator
-│   └── test-server.js              # Static server (port via PORT env var)
+│   ├── obsidian-shim.js            # Compile-time `require('obsidian')` mock
+│   ├── pele-page.html              # Obsidian render-lifecycle simulator
+│   └── test-server.js              # Static server: /pele on port 3002
 ├── specs/
-│   ├── basic.spec.ts               # Visual regression baseline
-│   ├── subgraph-styling.spec.js    # Subgraph palette assertions
-│   ├── color-override.spec.js      # Inline style override semantics
-│   ├── e2e-plugin.spec.js          # Full plugin lifecycle in a browser
-│   ├── e2e-css-override.spec.js    # CSS specificity regression (computed styles)
-│   ├── user-style-detection.spec.js       # Author style/classDef colors are kept
-│   ├── mermaid-directive-contract.spec.js # Canary: Mermaid marks author styles !important
-│   ├── classdef-contrast.spec.js   # classDef nodes keep readable text
-│   ├── label-contrast-matrix.spec.js      # Label contrast across themes and modes
-│   ├── label-tspan-contrast.spec.js       # Sequence note text contrast
-│   ├── label-clipping.spec.js      # Labels are not truncated
-│   ├── export.spec.js              # SVG/PNG export and save strategies
-│   └── pdf-export.spec.js          # Print layout (one diagram per page)
-├── playwright.config.ts
-├── test-server.js                  # Visual fixture server
-└── test-server-color.js            # Color-override fixture server
+│   ├── e2e-plugin.spec.js          # Plugin lifecycle and render timing
+│   ├── export.spec.js              # SVG/PNG export, save strategies, export button
+│   ├── pdf-export.spec.js          # Print height cap
+│   ├── pele-contract.spec.js       # Canary: --mermaid-* variables reach Pele
+│   ├── pele-contrast.spec.js       # Label contrast repairs and readability matrix
+│   ├── pele-helpers.js             # Shared page URL and helpers
+│   └── pele-theme.spec.js          # Theme values, author colors, on/off and mode switches
+└── playwright.config.ts
 ```
 
 ### **Test Types**
@@ -207,7 +198,7 @@ mise run clean                # Remove dist/ and node_modules/
 
 # Development
 mise run dev                  # Watch-mode esbuild
-mise run build                # Production build — depends on typecheck
+mise run build                # Production bundle into dist/
 mise run ext:install          # Install dist/ into Obsidian vaults (needs obsidian-plugin-install on PATH)
 
 # Quality
@@ -217,14 +208,14 @@ mise run ci:fast              # Fast check while working: typecheck only
 
 # CI
 mise run ci                   # typecheck + build + test
+mise run ci:full              # same steps as ci
 ```
 
 Direct Playwright invocations remain available for targeted spec filters:
 
 ```bash
-npx playwright test                                      # all specs
-npx playwright test tests/specs/e2e-css-override         # CSS regression
-npx playwright test --update-snapshots                   # refresh baselines
+npx playwright test --config tests/playwright.config.ts                                # all specs
+npx playwright test --config tests/playwright.config.ts tests/specs/pele-theme.spec.js # one spec
 ```
 
 ### **Development Workflow**
@@ -233,10 +224,9 @@ npx playwright test --update-snapshots                   # refresh baselines
 2. **Auto-Verify**: `mise run typecheck && mise run test`
 3. **Review Results**:
    - Tests pass → continue
-   - Tests fail → inspect `playwright-report/` and diff images under `test-results/`
-4. **Update Baselines**: `npx playwright test --update-snapshots` if changes are intentional
-5. **Manual Check**: Only when tests fail or for final review
-6. **Pre-commit**: `mise run ci` runs the full typecheck + build + test pipeline
+   - Tests fail → inspect `playwright-report/` and `test-results/`
+4. **Manual Check**: Only when tests fail or for final review
+5. **Pre-commit**: `mise run ci` runs the full typecheck + build + test pipeline
 
 ### **CI/CD Integration**
 - `.github/workflows/ci.yml`: typecheck, build and the Playwright suite on every pull request and on `main`

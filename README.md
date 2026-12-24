@@ -10,8 +10,8 @@ This is a fork of [Pretty Mermaid](https://github.com/savourylie/obsidian-pretty
 
 ## Features
 
-- **Two themes**: *Classic* (lavender nodes, purple borders, pale yellow groups and notes) and *Monochrome* (white and gray, for documents and presentations).
-- **Set through Obsidian's variables**: Obsidian 1.15 draws diagrams with its own renderer, [Pele](https://github.com/obsidianmd/pele). A theme sets Obsidian's `--mermaid-*` variables and the diagram font on each diagram. All default nodes share one surface color, groups (clusters) and notes use the alternate surface color, and pie charts and mindmaps use the theme's eight series colors.
+- **Two themes**: *Classic* (lavender nodes, purple borders, pale yellow groups and sequence/class notes) and *Monochrome* (white and gray, for documents and presentations).
+- **Set through Obsidian's variables**: Obsidian 1.15 draws diagrams with its own renderer, [Pele](https://github.com/obsidianmd/pele). A theme sets Obsidian's `--mermaid-*` variables and the diagram font on each diagram. All default nodes share one surface color, subgraph clusters and sequence/class diagram notes use the alternate surface color, and pie charts and mindmaps use the theme's eight series colors.
 - **Light and dark mode**: each theme has its own dark palette and follows Obsidian's mode when you switch.
 - **Your colors are kept**: the renderer keeps the colors you set with `style` or `classDef`.
 - **Readable labels**: each label is checked against the shape behind it and recolored when the contrast is below 4.5:1. A text color you set yourself is never repainted.
@@ -45,7 +45,7 @@ The plugin id changed from `pretty-mermaid` to `ct-pretty-mermaid`. Install it a
 
 ## Usage
 
-The plugin styles every Mermaid diagram as soon as it is enabled. There is nothing to add to your notes.
+There is nothing to add to your notes: the plugin styles Mermaid diagrams as Obsidian renders them. Diagrams already on screen when you enable the plugin are styled at the next change it watches for, such as switching to another note or tab, another diagram appearing, or switching light/dark mode.
 
 ### Settings
 
@@ -92,10 +92,20 @@ The tests render diagrams with the npm package `pele` 1.13.0, a dev dependency u
 
 ### Releasing
 
-```bash
-npm version 2.1.0 --no-git-tag-version   # bumps package.json, manifest.json, versions.json
-git commit -am "chore: release 2.1.0" && git tag 2.1.0 && git push origin main 2.1.0
-```
+1. On a branch, bump the version and commit:
+
+   ```bash
+   npm version 2.1.0 --no-git-tag-version   # bumps package.json, package-lock.json, manifest.json, versions.json
+   git commit -am "chore: release 2.1.0"
+   ```
+
+2. Push the branch, open a pull request and merge it once CI passes.
+3. Tag the merge commit on `main` with the manifest version and push only the tag:
+
+   ```bash
+   git switch main && git pull --ff-only
+   git tag 2.1.0 && git push origin 2.1.0
+   ```
 
 The `Release` workflow builds the tag and attaches `main.js`, `manifest.json` and `styles.css`, which is what BRAT installs. The tag must equal the version in `manifest.json` (no `v` prefix).
 

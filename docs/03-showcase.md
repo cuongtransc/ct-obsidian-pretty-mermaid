@@ -207,7 +207,7 @@ flowchart LR
 ## What the plugin does with these
 
 - Obsidian's renderer, Pele, draws each diagram; the theme sets Obsidian's `--mermaid-*` variables on it
-- All default nodes share one surface color; clusters and notes use the alternate surface
+- All default nodes share one surface color; subgraph clusters and sequence/class diagram notes use the alternate surface
 - Pie charts and mindmaps use the theme's eight series colors
 - Colors set with `style` or `classDef` are kept by the renderer
 - Zoom and pan come from Obsidian; the export button is in the diagram's top-left corner and writes concrete colors

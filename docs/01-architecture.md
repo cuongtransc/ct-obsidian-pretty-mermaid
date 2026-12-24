@@ -47,7 +47,7 @@ src/
 |---|---|
 | `--mermaid-background` | equals the container frame's background |
 | `--mermaid-surface`, `--mermaid-border-color` | default nodes; all share one surface color |
-| `--mermaid-surface-alt` | clusters and notes |
+| `--mermaid-surface-alt` | subgraph clusters, sequence and class diagram notes |
 | `--mermaid-text-color`, `--mermaid-line-color` | labels and edges |
 | `--mermaid-color-1` … `--mermaid-color-8` | series colors, as in pie charts and mindmaps |
 | `--font-mermaid` | diagram font (Helvetica Neue, Helvetica, Arial) |
