@@ -96,6 +96,14 @@ test('theme survives a snippet on .mermaid', async ({ page }) => {
   expect((await paint(page, 'A')).fill).toBe(rgb('#ECECFF'));
 });
 
+test('dark mode: a theme\'s inversion filter on the diagram svg is cancelled', async ({ page }) => {
+  await open(page, { settings: settings('classic'), dark: true });
+  await page.addStyleTag({ content: '.theme-dark .mermaid > svg { filter: invert(100%) hue-rotate(180deg); }' });
+  await inject(page, FLOW);
+  const filter = await page.evaluate(() => getComputedStyle(document.querySelector('.pretty-mermaid-enhanced > svg')).filter);
+  expect(filter).toBe('none');
+});
+
 test('container without svg is left alone', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
