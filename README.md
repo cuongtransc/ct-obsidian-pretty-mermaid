@@ -2,7 +2,7 @@
 
 Pretty Mermaid 🧜‍♀️ - Make your Mermaid diagrams actually pretty. Enhances Obsidian's default Mermaid rendering with better styling, colors, and smooth appearance. Because life's too short for ugly flowcharts.
 
-![Pretty Mermaid Plugin](https://img.shields.io/badge/version-1.0.0-blue.svg) ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-purple.svg) ![MIT License](https://img.shields.io/badge/license-MIT-green.svg)
+![Pretty Mermaid Plugin](https://img.shields.io/badge/version-1.1.0-blue.svg) ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-purple.svg) ![MIT License](https://img.shields.io/badge/license-MIT-green.svg)
 
 ## 🌟 Features
 
@@ -22,15 +22,15 @@ Pretty Mermaid 🧜‍♀️ - Make your Mermaid diagrams actually pretty. Enhan
 
 ## 🚀 Installation
 
-### From Obsidian Community Plugins (Recommended)
-1. Open Obsidian Settings
-2. Go to Community Plugins
-3. Search for "Pretty Mermaid"
-4. Install and enable the plugin
+### With BRAT (Recommended, desktop and mobile)
+1. Install and enable the [BRAT](https://github.com/TfTHacker/obsidian42-brat) community plugin
+2. Open Settings > BRAT > Add beta plugin
+3. Paste `https://github.com/cuongtransc/ct-obsidian-pretty-mermaid` and pick the latest version
+4. Enable "CT Pretty Mermaid" in Settings > Community plugins
 
 ### Manual Installation
-1. Download the latest release files (`main.js`, `manifest.json`, `styles.css`)
-2. Copy them to your vault's `.obsidian/plugins/pretty-mermaid/` folder
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/cuongtransc/ct-obsidian-pretty-mermaid/releases/latest)
+2. Copy them to your vault's `.obsidian/plugins/ct-pretty-mermaid/` folder
 3. Enable the plugin in Obsidian's Community Plugins settings
 
 ## 🎯 Usage
@@ -78,8 +78,8 @@ This plugin is built with modern TypeScript and follows Obsidian best practices.
 ### Quick Start
 ```bash
 # Clone and setup
-git clone https://github.com/calvinku/pretty-mermaid.git
-cd pretty-mermaid
+git clone https://github.com/cuongtransc/ct-obsidian-pretty-mermaid.git
+cd ct-obsidian-pretty-mermaid
 npm install
 
 # Development with hot reload
@@ -101,6 +101,13 @@ npx playwright install
 npm run test:all
 ```
 
+### Releasing
+```bash
+npm version 1.2.0 --no-git-tag-version   # bumps package.json, manifest.json, versions.json
+git commit -am "chore: release 1.2.0" && git tag 1.2.0 && git push origin main 1.2.0
+```
+The `Release` workflow builds the tag and attaches `main.js`, `manifest.json` and `styles.css`, which is what BRAT installs. The tag must equal the version in `manifest.json` (no `v` prefix).
+
 ## 🤝 Contributing
 
 We welcome contributions! Please see our development roadmap in `docs/02-development-plan.md`.
@@ -120,13 +127,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - Built for the amazing [Obsidian](https://obsidian.md) community
 - Uses official [Mermaid.js](https://mermaid.js.org) color schemes
-- Created by [Calvin Ku](https://github.com/calvinku) & [Claude](https://claude.ai)
+- Fork of [Pretty Mermaid](https://github.com/calvinku/pretty-mermaid), created by [Calvin Ku](https://github.com/calvinku) & [Claude](https://claude.ai)
 
 ## 📞 Support
 
-- **Issues**: [GitHub Issues](https://github.com/calvinku/pretty-mermaid/issues)
-- **Features**: [Feature Requests](https://github.com/calvinku/pretty-mermaid/issues/new)
-- **Discussions**: [GitHub Discussions](https://github.com/calvinku/pretty-mermaid/discussions)
+- **Issues**: [GitHub Issues](https://github.com/cuongtransc/ct-obsidian-pretty-mermaid/issues)
 
 ---
 
