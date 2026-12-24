@@ -9,7 +9,7 @@ import { clearContrastRepairs, enforceLabelContrast, hasAuthorColor } from './co
 import { ZoomModal } from './zoom';
 import { PrettyMermaidSettingTab } from './settings';
 
-export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder } from './export';
+export { serializeStyledSvg, inlineSelfContainedStyles, svgToPngBlob, saveDiagram, exportDiagram, showExportMenu, resolveSaveStrategy, saveToOsFolder, resolveCssVars } from './export';
 
 export default class PrettyMermaidPlugin extends Plugin {
 	settings: PrettyMermaidSettings = { ...DEFAULT_SETTINGS };
@@ -135,7 +135,6 @@ export default class PrettyMermaidPlugin extends Plugin {
 		const base = active ? active.basename : 'diagram';
 		return {
 			app: this.app,
-			themeCss: generateThemeCss(this.settings.theme),
 			defaultScale: this.settings.exportScale,
 			folder: this.settings.exportFolder,
 			baseName: `${base}-mermaid`,

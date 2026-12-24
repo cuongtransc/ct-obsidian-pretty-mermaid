@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
 const { rgb, open, inject, paint } = require('./pele-helpers');
 
 const FLOW = 'flowchart TB\n subgraph SG[Group]\n A[Plain] --> B[Styled]\n end\n B --> C[Classed]\n style B fill:#0f766e,stroke:#134e4a,color:#fff\n classDef hot fill:#b45309,stroke:#7c4a00,color:#fff\n class C hot';
@@ -113,4 +115,13 @@ test('container without svg is left alone', async ({ page }) => {
   expect(await page.locator('.pretty-mermaid-enhanced').count()).toBe(0);
   expect(await page.locator('.pretty-mermaid-download-btn').count()).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('src names no renderer markup', () => {
+  const dir = path.resolve(__dirname, '..', '..', 'src');
+  const banned = /pele-|\.nodeLabel|\.cluster|\.node\b|\.actor|foreignObject|data-pm-user-/;
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    expect(banned.test(text), `${file} names renderer markup`).toBe(false);
+  }
 });

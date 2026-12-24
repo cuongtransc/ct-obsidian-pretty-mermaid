@@ -1,5 +1,51 @@
 const { test, expect } = require('@playwright/test');
-const { PELE_URL } = require('./pele-helpers');
+const { PELE_URL, rgb, open, inject } = require('./pele-helpers');
+
+test('resolveCssVars: plain, fallback, nested fallback, undefined', async ({ page }) => {
+  await open(page);
+  const out = await page.evaluate(() => {
+    const table = { '--a': '#111111', '--b': ' #222222 ' };
+    const f = (s) => window.PluginModule.resolveCssVars(s, (n) => table[n] || '');
+    return [f('var(--a)'), f('fill:var(--x, #333333);stroke:var(--b)'), f('var(--x, var(--y, rgb(1, 2, 3)))'), f('var(--x)'), f('none')];
+  });
+  expect(out).toEqual(['#111111', 'fill:#333333;stroke:#222222', 'rgb(1, 2, 3)', '', 'none']);
+});
+
+test('serialized SVG holds the themed colors and no CSS variable', async ({ page }) => {
+  await open(page);
+  await inject(page, 'flowchart TB\n A[Plain] --> B[Styled]\n style B fill:#0f766e,stroke:#134e4a,color:#fff');
+  const svgText = await page.evaluate(() => window.PluginModule.serializeStyledSvg(document.querySelector('.mermaid svg')));
+  expect(svgText).not.toContain('var(');
+  expect(svgText).not.toMatch(/--[a-z_]/);
+  // Rendered standalone, with no stylesheet and no plugin, it shows the same colors.
+  await page.setContent(`<!doctype html><body>${svgText}</body>`);
+  const fill = (id) => page.evaluate((i) => getComputedStyle(document.querySelector(`[data-id="${i}"] rect`)).fill, id);
+  expect(await fill('A')).toBe(rgb('#ECECFF'));
+  expect(await fill('B')).toBe(rgb('#0f766e'));
+  const font = await page.evaluate(() => getComputedStyle(document.querySelector('text')).fontFamily);
+  expect(font).toContain('Helvetica Neue');
+});
+
+test('serialized SVG keeps a font weight that came from a stylesheet', async ({ page }) => {
+  await open(page);
+  await page.addStyleTag({ content: '.mermaid svg text { font-weight: 700; }' });
+  await inject(page, 'flowchart TB\n A[Plain] --> B[Other]');
+  const svgText = await page.evaluate(() => window.PluginModule.serializeStyledSvg(document.querySelector('.mermaid svg')));
+  expect(svgText).toMatch(/font-weight:\s*700/);
+});
+
+test('inlineSelfContainedStyles is idempotent and leaves no variable on a live svg', async ({ page }) => {
+  await open(page);
+  await inject(page, 'flowchart TB\n A[Plain] --> B[Other]');
+  const out = await page.evaluate(() => {
+    const svg = document.querySelector('.mermaid svg');
+    window.PluginModule.inlineSelfContainedStyles(svg);
+    const once = svg.outerHTML;
+    window.PluginModule.inlineSelfContainedStyles(svg);
+    return { same: once === svg.outerHTML, hasVar: once.includes('var(') };
+  });
+  expect(out).toEqual({ same: true, hasVar: false });
+});
 
 test.describe('Pretty Mermaid Plugin - Export', () => {
   test('rasterizes to a PNG whose pixel size equals intrinsic × scale', async ({ page }) => {
@@ -14,7 +60,7 @@ test.describe('Pretty Mermaid Plugin - Export', () => {
 
     const dims = await page.evaluate(async () => {
       const svg = document.querySelector('.mermaid svg');
-      const str = window.PluginModule.serializeStyledSvg(svg, '');
+      const str = window.PluginModule.serializeStyledSvg(svg);
       // Parse the declared intrinsic size from the serialized string.
       const w = Number(str.match(/width="(\d+)"/)[1]);
       const h = Number(str.match(/height="(\d+)"/)[1]);
@@ -272,7 +318,6 @@ test.describe('Pretty Mermaid Plugin - Export', () => {
           fileManager: { getAvailablePathForAttachment: (n) => `Attachments/${n}` },
           vault: { createBinary: async () => { throw new Error('vault should not be used on desktop default mode'); } },
         },
-        themeCss: 'svg{font-family:PMTEST;}',
         defaultScale: 2,
         folder: '',
         baseName: 'Note-mermaid',
@@ -306,7 +351,7 @@ test.describe('Pretty Mermaid Plugin - Export', () => {
       const el = document.querySelector('.pretty-mermaid-enhanced') || document.querySelector('.mermaid');
       const provide = () => ({
         app: { fileManager: { getAvailablePathForAttachment: (n) => n }, vault: { createBinary: async () => ({}) } },
-        themeCss: '', defaultScale: 2, folder: '', baseName: 'x-mermaid',
+        defaultScale: 2, folder: '', baseName: 'x-mermaid',
       });
       // Exercise the exported menu builder directly against a synthetic event.
       let threw = false;

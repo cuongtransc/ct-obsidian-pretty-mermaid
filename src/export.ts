@@ -2,55 +2,67 @@ import { Notice, Menu, Platform } from 'obsidian';
 import type { App } from 'obsidian';
 
 /**
- * Embed everything a diagram needs to render correctly once detached from
- * Obsidian's stylesheets — reading the resolved styles from `source` and writing
- * them onto `target`.
- *
- * `source` and `target` may be the same element (mutate a live SVG in place, for
- * downstream consumers like PDF export) or `target` may be a clone of `source`
- * (for standalone serialization).
- *
- * The plugin's palette already lives as inline `!important` styles on the shapes
- * (see main.ts), so a clone carries the colors; this only adds what does NOT
- * survive detachment: the theme CSS (fonts/background) plus computed font
- * weight/style/color that come from stylesheets rather than inline attributes.
- *
- * Idempotent: it reuses its own single `<style data-pm-embedded>` instead of
- * stacking duplicates on repeated calls, and never overwrites an already-inlined
- * value.
+ * Replace every `var(--name)` / `var(--name, fallback)` in `text` with
+ * `lookup('--name')`, or with the (likewise resolved) fallback when the lookup is
+ * blank. Parentheses are matched by depth, so fallbacks may nest.
  */
-function embedComputedStyles(source: SVGSVGElement, target: SVGSVGElement, themeCss: string): void {
-	// Resolve the current computed font-family from the live diagram so exported
-	// text matches what the user sees on-screen (CSS variables don't survive standalone).
-	const sample = source.querySelector('text, tspan, .nodeLabel, .edgeLabel, .label, foreignObject') ?? source;
-	const fontFamily = getComputedStyle(sample).fontFamily;
+export function resolveCssVars(text: string, lookup: (name: string) => string): string {
+	const start = text.indexOf('var(');
+	if (start === -1) return text;
 
-	let styleText = themeCss;
-	if (fontFamily) {
-		const esc = fontFamily.replace(/[\n\r]/g, ' ');
-		const fontRule = `text,tspan,.nodeLabel,.edgeLabel,.label,foreignObject div,foreignObject span,foreignObject p{font-family:${esc} !important;}`;
-		styleText = themeCss + '\n' + fontRule;
-		target.style.setProperty('font-family', fontFamily);
+	let depth = 1;
+	let comma = -1;
+	let end = start + 4;
+	for (; end < text.length; end++) {
+		if (text[end] === '(') depth++;
+		else if (text[end] === ')' && --depth === 0) break;
+		else if (text[end] === ',' && depth === 1 && comma === -1) comma = end;
 	}
 
-	// Embed theme CSS so fonts/background render outside Obsidian. Reuse our own
-	// <style> if one is already present so repeated in-place calls don't stack copies.
-	let style: Element | null = target.querySelector('style[data-pm-embedded]');
-	if (!style) {
-		const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-		style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-		style.setAttribute('data-pm-embedded', '');
-		defs.appendChild(style);
-		target.insertBefore(defs, target.firstChild);
-	}
-	style.textContent = styleText;
+	const name = text.slice(start + 4, comma === -1 ? end : comma).trim();
+	const value = lookup(name).trim() || (comma === -1 ? '' : text.slice(comma + 1, end).trim());
+	return text.slice(0, start) + resolveCssVars(value, lookup) + resolveCssVars(text.slice(end + 1), lookup);
+}
 
-	// Inline per-element font weight/style from the live diagram. Bold/italic labels get
-	// their weight from theme CSS (not inline), so without copying it here the exported
-	// text would flatten to normal weight. Covers SVG <text>/<tspan> (used by sequence,
-	// class, etc.) and the HTML labels inside <foreignObject> (flowchart node/edge labels).
-	// Only inline non-default weight/style, so the output isn't bloated with a redundant
-	// `font-weight:400; font-style:normal` on every normal-weight text node.
+/**
+ * Make `target` render the same without any stylesheet, reading computed values
+ * from `source`.
+ *
+ * `source` and `target` are the same element (mutate a live SVG in place) or
+ * `target` is an unmodified clone of `source` (standalone serialization). The
+ * diagram is themed only through CSS variables on its container, which do not
+ * survive detachment, so every `var()` is replaced by its value.
+ *
+ * Idempotent: a second call finds no `var()` and never overwrites an
+ * already-inlined value.
+ */
+function embedComputedStyles(source: SVGSVGElement, target: SVGSVGElement): void {
+	const live: Element[] = [source, ...source.querySelectorAll('*')];
+	const out: Element[] = [target, ...target.querySelectorAll('*')];
+
+	// Every var() is resolved before any custom property is removed: in place,
+	// removing one would change what the descendants look up.
+	out.forEach((el, i) => {
+		let computed: CSSStyleDeclaration | undefined;
+		const lookup = (name: string) => (computed ??= getComputedStyle(live[i])).getPropertyValue(name);
+		for (const attr of Array.from(el.attributes)) {
+			if (attr.value.includes('var(')) attr.value = resolveCssVars(attr.value, lookup);
+		}
+	});
+	for (const el of out) {
+		const style = (el as SVGElement).style;
+		if (!style) continue;
+		for (const name of Array.from(style)) {
+			if (name.startsWith('--')) style.removeProperty(name);
+		}
+	}
+
+	const sample = source.querySelector('text');
+	if (sample) target.style.setProperty('font-family', getComputedStyle(sample).fontFamily);
+
+	// Bold/italic can come from a stylesheet rather than the SVG itself; without
+	// copying it the exported text would flatten to normal. Only non-default values
+	// are inlined, so the output isn't bloated.
 	const liveText = source.querySelectorAll('text, tspan');
 	const targetText = target.querySelectorAll('text, tspan');
 	for (let i = 0; i < liveText.length && i < targetText.length; i++) {
@@ -59,34 +71,21 @@ function embedComputedStyles(source: SVGSVGElement, target: SVGSVGElement, theme
 		if (!el.style.fontWeight && cs.fontWeight !== '400') el.style.setProperty('font-weight', cs.fontWeight);
 		if (!el.style.fontStyle && cs.fontStyle !== 'normal') el.style.setProperty('font-style', cs.fontStyle);
 	}
-
-	// HTML labels inside <foreignObject>: also inline color, since it comes from a CSS
-	// variable that won't survive standalone.
-	const liveHtml = source.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
-	const targetHtml = target.querySelectorAll('foreignObject div, foreignObject span, foreignObject p');
-	for (let i = 0; i < liveHtml.length && i < targetHtml.length; i++) {
-		const el = targetHtml[i] as HTMLElement;
-		const cs = getComputedStyle(liveHtml[i]);
-		if (!el.style.color) el.style.color = cs.color;
-		if (!el.style.fontWeight && cs.fontWeight !== '400') el.style.fontWeight = cs.fontWeight;
-		if (!el.style.fontStyle && cs.fontStyle !== 'normal') el.style.fontStyle = cs.fontStyle;
-	}
 }
 
 /**
- * Mutate a live diagram SVG in place so it is fully self-contained — carrying its
- * own theme CSS and resolved font styling — and therefore renders correctly when
- * a downstream consumer (PDF export, "copy as SVG") detaches it from Obsidian's
- * stylesheets.
+ * Mutate a live diagram SVG in place so it is fully self-contained and therefore
+ * renders correctly when a downstream consumer (PDF export, "copy as SVG")
+ * detaches it from Obsidian's stylesheets.
  */
-export function inlineSelfContainedStyles(svg: SVGSVGElement, themeCss: string): void {
-	embedComputedStyles(svg, svg, themeCss);
+export function inlineSelfContainedStyles(svg: SVGSVGElement): void {
+	embedComputedStyles(svg, svg);
 }
 
 /**
  * Serialize a rendered Mermaid SVG into a standalone, self-contained SVG string.
  */
-export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string {
+export function serializeStyledSvg(svg: SVGSVGElement): string {
 	const clone = svg.cloneNode(true) as SVGSVGElement;
 
 	// Determine intrinsic size: prefer the on-screen bounding box, fall back to viewBox.
@@ -104,7 +103,7 @@ export function serializeStyledSvg(svg: SVGSVGElement, themeCss: string): string
 	clone.setAttribute('height', String(height));
 
 	// Read resolved styles from the live diagram, write them onto the clone.
-	embedComputedStyles(svg, clone, themeCss);
+	embedComputedStyles(svg, clone);
 
 	return new XMLSerializer().serializeToString(clone);
 }
@@ -262,7 +261,6 @@ export async function saveDiagram(
 
 export interface ExportContext {
 	app: App;
-	themeCss: string;
 	defaultScale: number;
 	folder: string;
 	baseName: string;
@@ -276,7 +274,7 @@ export async function exportDiagram(
 	mode: 'default' | 'saveAs' = 'default',
 ): Promise<void> {
 	try {
-		const svgString = serializeStyledSvg(svg, ctx.themeCss);
+		const svgString = serializeStyledSvg(svg);
 		const data: string | Blob = format === 'png' ? await svgToPngBlob(svgString, scale) : svgString;
 		const strategy = resolveSaveStrategy({
 			isDesktop: Platform.isDesktopApp,
